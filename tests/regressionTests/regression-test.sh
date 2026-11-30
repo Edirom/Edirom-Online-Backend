@@ -82,7 +82,7 @@ declare -a ENDPOINTS=(
 "/api/navigation?resource=xmldb%3Aexist%3A%2F%2F%2Fdb%2Fapps%2Fweber-klarinettenquintett-eol-emeritus%2Fsources%2Fsource-4-MEI.xml&ref=xb3589e15-7672-4a38-a0d5-406cd7de9a1f&down=0&tree=musicStructure"
 "/api/navigation?resource=xmldb%3Aexist%3A%2F%2F%2Fdb%2Fapps%2Fweber-klarinettenquintett-eol-emeritus%2Fsources%2Fsource-4-MEI.xml&start=xb3589e15-7672-4a38-a0d5-406cd7de9a1f&end=x97e20158-6a2a-4ebc-9061-fccc379d2b58&down=1&tree=musicStructure"
 "/api/navigation?resource=xmldb%3Aexist%3A%2F%2F%2Fdb%2Fapps%2Fweber-klarinettenquintett-eol-emeritus%2Fsources%2Fsource-2.xml&ref=measure_x2aedfe17-6552-4ae2-aaf7-4181fbac4819_5"
-"/api/navigation?resource=xmldb%3Aexist%3A%2F%2F%2Fdb%2Fapps%2Fweber-klarinettenquintett-eol-emeritus%2Fsources%2Fsource-2.xml&ref=x2eb1eec1-5284-429c-9a80-c16ebe4e8233&down=5&tree=musicPartStructure"
+"/api/navigation?resource=xmldb%3Aexist%3A%2F%2F%2Fdb%2Fapps%2Fweber-klarinettenquintett-eol-emeritus%2Fsources%2Fsource-2.xml&ref=x2eb1eec1-5284-429c-9a80-c16ebe4e8233&down=5&tree=musicPartStructure&lang=en"
 "/api/navigation?resource=xmldb%3Aexist%3A%2F%2F%2Fdb%2Fapps%2Fweber-klarinettenquintett-eol-emeritus%2Fsources%2Fsource-2.xml&ref=barGroup-1278&down=1&tree=musicPartStructure"
 "/api/document?resource=xmldb%3Aexist%3A%2F%2F%2Fdb%2Fapps%2Fweber-klarinettenquintett-eol-emeritus%2Ftexts%2Ftext-1.xml&mediaType=text%2Fhtml&htmlProfile=edirom-text&idPrefix=textView-1063_"
 "/api/document?resource=xmldb%3Aexist%3A%2F%2F%2Fdb%2Fapps%2Fweber-klarinettenquintett-eol-emeritus%2Ftexts%2Ftext-1.xml&mediaType=text%2Fhtml&htmlProfile=edirom-text&idPrefix=textView-1063_&lang=en"

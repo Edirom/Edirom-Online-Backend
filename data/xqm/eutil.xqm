@@ -300,7 +300,11 @@ declare function eutil:getFirstMeasureInMovement($mei as node(), $movementId as 
  :)
 declare function eutil:getPartLabel($measureOrPerfRes as node(), $type as xs:string) as xs:string {
 
-    let $lang := eutil:getSetLanguage(())
+    eutil:getPartLabel($measureOrPerfRes, $type, eutil:getSetLanguage(()))
+
+};
+
+declare function eutil:getPartLabel($measureOrPerfRes as node(), $type as xs:string, $lang as xs:string?) as xs:string {
 
     let $part := $measureOrPerfRes/ancestor::mei:part
     let $voiceRef := $part//mei:staffDef/@decls

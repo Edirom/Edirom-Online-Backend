@@ -63,7 +63,8 @@ declare function api:navigation ($request as map(*)) {
                 if (exists($request?parameters?start)) then xs:string($request?parameters?start) else "",
                 if (exists($request?parameters?end)) then xs:string($request?parameters?end) else "",
                 if (exists($request?parameters?down)) then xs:integer($request?parameters?down) else (),
-                if (exists($request?parameters?tree)) then xs:string($request?parameters?tree) else ""
+                if (exists($request?parameters?tree)) then xs:string($request?parameters?tree) else "",
+                if (exists($request?parameters?lang)) then xs:string($request?parameters?lang) else ""
             )
             return
                 roaster:response(200, $mediaType, $navigation)

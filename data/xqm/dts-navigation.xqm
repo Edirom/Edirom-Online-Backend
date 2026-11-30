@@ -13,6 +13,7 @@ module namespace dts-navigation = "http://www.edirom.de/api/dts-navigation";
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "eutil.xqm";
+import module namespace edition = "http://www.edirom.de/xquery/edition" at "edition.xqm";
 import module namespace errors = "http://www.edirom.de/xquery/errors" at "errors.xqm";
 import module namespace dts-util = "http://www.edirom.de/api/dts-util" at "dts-util.xqm";
 import module namespace source = "http://www.edirom.de/xquery/source" at "source.xqm";
@@ -123,6 +124,10 @@ declare function dts-navigation:buildResourceObject(
  : @return The display title, or an empty string when no title is available
  :)
 declare function dts-navigation:getTitle($selection as node(), $namespace as xs:string) as xs:string {
+    dts-navigation:getTitle($selection, $namespace, eutil:getSetLanguage(()))
+};
+
+declare function dts-navigation:getTitle($selection as node(), $namespace as xs:string, $lang as xs:string?) as xs:string {
     if ($namespace eq "tei" and $selection instance of element()) then
         teitext:getChapterName($selection treat as element())
     else if ($namespace eq "mei" and
@@ -139,7 +144,7 @@ declare function dts-navigation:getTitle($selection as node(), $namespace as xs:
         let $headerPart := dts-navigation:getPartInHeader($selection)
         let $headerLabel :=
             if ($headerPart) then
-                eutil:getPartLabel($headerPart, "perfRes")
+                eutil:getPartLabel($headerPart, "perfRes", $lang)
             else
                 ""
         return
@@ -219,8 +224,16 @@ declare function dts-navigation:buildMetadataForCitableUnit(
     $selection as node(),
     $namespace as xs:string
 ) as element()* {
+    dts-navigation:buildMetadataForCitableUnit($selection, $namespace, eutil:getSetLanguage(()))
+};
+
+declare function dts-navigation:buildMetadataForCitableUnit(
+    $selection as node(),
+    $namespace as xs:string,
+    $lang as xs:string?
+) as element()* {
     <dublinCore>
-        <title>{dts-navigation:getTitle($selection, $namespace)}</title>
+        <title>{dts-navigation:getTitle($selection, $namespace, $lang)}</title>
     </dublinCore>,
     <extensions>
         {dts-navigation:getPageId($selection, $namespace)}
@@ -248,6 +261,16 @@ declare function dts-navigation:buildCitableUnitObject(
     $ref as xs:string,
     $namespace as xs:string
 ) as element()* {
+    dts-navigation:buildCitableUnitObject($selection, $citationTree, $ref, $namespace, eutil:getSetLanguage(()))
+};
+
+declare function dts-navigation:buildCitableUnitObject(
+    $selection as node(),
+    $citationTree as element(citeStructure),
+    $ref as xs:string,
+    $namespace as xs:string,
+    $lang as xs:string?
+) as element()* {
     let $level := count($citationTree/ancestor::citeStructure) + 1
     let $parentCiteStructure := $citationTree/parent::citeStructure
     let $parentId :=
@@ -264,7 +287,7 @@ declare function dts-navigation:buildCitableUnitObject(
         <parent>{$parentId}</parent>,
         <citeType>{string($citationTree/@unit)}</citeType>,
         (: TODO: optional dublinCore and extensions objects for metadata :)
-        dts-navigation:buildMetadataForCitableUnit($selection, $namespace)
+        dts-navigation:buildMetadataForCitableUnit($selection, $namespace, $lang)
     )
 };
 
@@ -275,9 +298,10 @@ declare function dts-navigation:buildVirtualMeasureCitableUnitObject(
     $selection as node(),
     $citationTree as element(citeStructure),
     $ref as xs:string,
-    $namespace as xs:string
+    $namespace as xs:string,
+    $lang as xs:string?
 ) as element()* {
-    for $child in dts-navigation:buildCitableUnitObject($selection, $citationTree, $ref, $namespace)
+    for $child in dts-navigation:buildCitableUnitObject($selection, $citationTree, $ref, $namespace, $lang)
     return
         if ($child/self::citeType) then
             <citeType>VirtualMeasure</citeType>
@@ -304,6 +328,16 @@ declare function dts-navigation:buildMemberArray(
     $citeStructure as element(citeStructure)*,
     $remainingLevels as xs:integer?,
     $namespace as xs:string
+) as element()* {
+    dts-navigation:buildMemberArray($selection, $citeStructure, $remainingLevels, $namespace, eutil:getSetLanguage(()))
+};
+
+declare function dts-navigation:buildMemberArray(
+    $selection as node()*,
+    $citeStructure as element(citeStructure)*,
+    $remainingLevels as xs:integer?,
+    $namespace as xs:string,
+    $lang as xs:string?
 ) as element()* {
     if (empty($remainingLevels) or $remainingLevels eq 0) then
         ()
@@ -334,7 +368,7 @@ declare function dts-navigation:buildMemberArray(
                     satisfies $node is $match or (empty($node/parent::*) and deep-equal($node, $match))
                 return (
                     <member json:array="true">
-                        {dts-navigation:buildCitableUnitObject($node, $currentCiteStructure, string($node/@xml:id), $namespace)}
+                        {dts-navigation:buildCitableUnitObject($node, $currentCiteStructure, string($node/@xml:id), $namespace, $lang)}
                     </member>,
                     if (($remainingLevels eq -1 or $remainingLevels gt 1) and exists($currentCiteStructure/citeStructure)) then
                         let $childMatches :=
@@ -348,7 +382,7 @@ declare function dts-navigation:buildMemberArray(
                         ]
                         let $nextRemainingLevels := if ($remainingLevels eq -1) then -1 else $remainingLevels - 1
                         return
-                            dts-navigation:buildMemberArray($children, $currentCiteStructure/citeStructure, $nextRemainingLevels, $namespace)
+                            dts-navigation:buildMemberArray($children, $currentCiteStructure/citeStructure, $nextRemainingLevels, $namespace, $lang)
                     else
                         ()
                 )
@@ -372,12 +406,21 @@ declare function dts-navigation:buildMemberArrayRefDownZero(
     $citeStructure as element(citeStructure),
     $namespace as xs:string
 ) as element()* {
+    dts-navigation:buildMemberArrayRefDownZero($selection, $citeStructure, $namespace, eutil:getSetLanguage(()))
+};
+
+declare function dts-navigation:buildMemberArrayRefDownZero(
+    $selection as node(),
+    $citeStructure as element(citeStructure),
+    $namespace as xs:string,
+    $lang as xs:string?
+) as element()* {
     let $matches := dts-util:getCiteStructureMatches(root($selection), $citeStructure)
     let $siblings := $selection/parent::node()/*[. intersect $matches]
     for $sibling in $siblings
     return
         <member json:array="true">
-            {dts-navigation:buildCitableUnitObject($sibling, $citeStructure, string($sibling/@xml:id), $namespace)}
+            {dts-navigation:buildCitableUnitObject($sibling, $citeStructure, string($sibling/@xml:id), $namespace, $lang)}
         </member>
 };
 
@@ -392,12 +435,13 @@ declare function dts-navigation:buildMemberArrayRefDownZero(
 declare function dts-navigation:buildVirtualMeasureMemberArray(
     $measures as element(mei:measure)*,
     $citeStructure as element(citeStructure),
-    $namespace as xs:string
+    $namespace as xs:string,
+    $lang as xs:string?
 ) as element()* {
     for $measure in $measures
     return
         <member json:array="true">
-            {dts-navigation:buildCitableUnitObject($measure, $citeStructure, string($measure/@xml:id), $namespace)}
+            {dts-navigation:buildCitableUnitObject($measure, $citeStructure, string($measure/@xml:id), $namespace, $lang)}
         </member>
 };
 
@@ -419,6 +463,26 @@ declare function dts-navigation:navigation(
     $down as xs:integer?,
     $tree as xs:string?
 ) as element(json:value) {
+    dts-navigation:navigation($resource, $ref, $start, $end, $down, $tree, eutil:getSetLanguage(()))
+};
+
+(:~
+ : Returns the navigation structure using an explicitly selected label language.
+ : @param $requestedLang The language to use for localized labels; the application language is used when empty.
+ :)
+declare function dts-navigation:navigation(
+    $resource as xs:string,
+    $ref as xs:string?,
+    $start as xs:string?,
+    $end as xs:string?,
+    $down as xs:integer?,
+    $tree as xs:string?,
+    $requestedLang as xs:string?
+) as element(json:value) {
+    let $lang :=
+        if ($requestedLang) then $requestedLang
+        else edition:getLanguage('')
+    return
     if ($ref and ($start or $end)) then
         error($errors:INVALID_PARAMETERS, "The 'ref' parameter cannot be used together with 'start' or 'end'.")
     else if (($start and not($end)) or ($end and not($start))) then
@@ -475,13 +539,13 @@ declare function dts-navigation:navigation(
                         let $citeStructure := dts-util:getCiteStructureForNode($selection[1], $citationTree)
                         return
                             <ref>
-                                {dts-navigation:buildVirtualMeasureCitableUnitObject($selection[1], $citeStructure[1], $ref, $namespace)}
+                                {dts-navigation:buildVirtualMeasureCitableUnitObject($selection[1], $citeStructure[1], $ref, $namespace, $lang)}
                             </ref>
                     else
                         let $citeStructure := dts-util:getCiteStructureForNode($selection, $citationTree)
                         return
                             <ref>
-                                {dts-navigation:buildCitableUnitObject($selection, $citeStructure, $ref, $namespace)}
+                                {dts-navigation:buildCitableUnitObject($selection, $citeStructure, $ref, $namespace, $lang)}
                             </ref>
             else if ($start and $end) then
                 let $startSelection := $resolvedSelection?startNode
@@ -490,10 +554,10 @@ declare function dts-navigation:navigation(
                 let $endCiteStructure := dts-util:getCiteStructureForNode($endSelection, $citationTree)
                 return (
                     <start>
-                        {dts-navigation:buildCitableUnitObject($startSelection, $startCiteStructure, $start, $namespace)}
+                        {dts-navigation:buildCitableUnitObject($startSelection, $startCiteStructure, $start, $namespace, $lang)}
                     </start>,
                     <end>
-                        {dts-navigation:buildCitableUnitObject($endSelection, $endCiteStructure, $end, $namespace)}
+                        {dts-navigation:buildCitableUnitObject($endSelection, $endCiteStructure, $end, $namespace, $lang)}
                     </end>
                 )
             else
@@ -506,7 +570,7 @@ declare function dts-navigation:navigation(
                 else
                     let $citeStructure := dts-util:getCiteStructureForNode($resolvedVirtualMeasure[1], $citationTree)
                     return
-                        dts-navigation:buildVirtualMeasureMemberArray($resolvedVirtualMeasure, $citeStructure[1], $namespace)
+                        dts-navigation:buildVirtualMeasureMemberArray($resolvedVirtualMeasure, $citeStructure[1], $namespace, $lang)
             else if (not(exists($down))) then
                 ()
             (: If $down = 0 and $ref is present -> special case :)
@@ -514,15 +578,15 @@ declare function dts-navigation:navigation(
                 let $selection := $resolvedSelection?startNode
                 let $citeStructure := dts-util:getCiteStructureForNode($selection, $citationTree)
                 return
-                dts-navigation:buildMemberArrayRefDownZero($selection, $citeStructure, $namespace)
+                dts-navigation:buildMemberArrayRefDownZero($selection, $citeStructure, $namespace, $lang)
             else if (not($ref) and not($start) and not($end)) then
-                dts-navigation:buildMemberArray($document, $citationTree, $down, $namespace)
+                dts-navigation:buildMemberArray($document, $citationTree, $down, $namespace, $lang)
             else
                 let $selection := $resolvedSelection?selectedNodes
                 let $citeStructure := dts-util:getCiteStructureForNode($selection, $citationTree)
                 (: The selected CitableUnit is the starting level; down counts levels below it. :)
                 let $remainingLevels := if ($down gt 0) then $down + 1 else $down
-                return dts-navigation:buildMemberArray($selection, $citeStructure, $remainingLevels, $namespace)
+                return dts-navigation:buildMemberArray($selection, $citeStructure, $remainingLevels, $namespace, $lang)
 
         let $resourceObject := dts-navigation:buildResourceObject($document, $resource)
         let $output :=

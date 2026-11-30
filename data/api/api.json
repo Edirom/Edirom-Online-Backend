@@ -526,6 +526,21 @@
 									"value": "performanceStructure"
 								}
 							}
+						},
+						{
+							"name": "lang",
+							"in": "query",
+							"required": false,
+							"description": "Language used for localized navigation labels. Defaults to the configured application language.",
+							"schema": {
+								"type": "string",
+								"enum": ["de", "en"],
+								"default": ""
+							},
+							"examples": {
+								"English": { "summary": "English", "value": "en" },
+								"German": { "summary": "German", "value": "de" }
+							}
 						}
 				],
 				"responses": {
