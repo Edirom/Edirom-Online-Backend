@@ -113,15 +113,15 @@ declare
 };
 
 declare
-    %test:assertEquals("https://example.org/api/navigation/{?resource,ref,start,end,down,tree}")
+    %test:assertEquals("https://example.org/api/navigation/{?resource,ref,start,end,down,tree,lang}")
     function dct:test-buildNavigationURI-template() as xs:string {
-        dts-util:buildNavigationURI("https://example.org", (), (), (), (), (), ())
+        dts-util:buildNavigationURI("https://example.org", (), (), (), (), (), (), ())
 };
 
 declare
-    %test:assertEquals("https://example.org/api/navigation/?resource=resource&amp;tree=main{&amp;ref,start,end,down}")
+    %test:assertEquals("https://example.org/api/navigation/?resource=resource&amp;tree=main&amp;lang=en{&amp;ref,start,end,down}")
     function dct:test-buildNavigationURI-assignments() as xs:string {
-        dts-util:buildNavigationURI("https://example.org", "resource", (), (), (), (), "main")
+        dts-util:buildNavigationURI("https://example.org", "resource", (), (), (), (), "main", "en")
 };
 
 declare
@@ -285,7 +285,7 @@ declare
     %test:assertTrue
     function dct:test-buildNavigationURI-parameters-match-openAPI() as xs:boolean {
         deep-equal(
-            dct:uriTemplateParameterNames(dts-util:buildNavigationURI("https://example.org", (), (), (), (), (), ())),
+            dct:uriTemplateParameterNames(dts-util:buildNavigationURI("https://example.org", (), (), (), (), (), (), ())),
             dct:openAPIQueryParameterNames("/api/navigation")
         )
 };

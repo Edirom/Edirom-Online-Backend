@@ -109,7 +109,7 @@ declare function dts-navigation:buildResourceObject(
             <id json:name="@id">{$resource}</id>
             <type json:name="@type">Resource</type>
             <collection>{dts-util:buildCollectionURI($base-url, $resource, (), ())}</collection>
-            <navigation>{dts-util:buildNavigationURI($base-url, $resource, (), (), (), (), ())}</navigation>
+            <navigation>{dts-util:buildNavigationURI($base-url, $resource, (), (), (), (), (), ())}</navigation>
             <document>{dts-util:buildDocumentURI($base-url, $resource, (), (), (), (), (), (), (), (), ())}</document>
             {dts-navigation:buildCitationTreesObjects($citationTreesXML)}
         </resource>
