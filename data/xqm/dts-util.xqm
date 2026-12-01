@@ -494,6 +494,7 @@ declare function dts-util:buildCollectionURI(
  : @param $end The end reference of a range
  : @param $down The requested traversal depth
  : @param $tree The citation tree identifier
+ : @param $lang The requested language
  : @return The navigation endpoint URI template
  :)
 declare function dts-util:buildNavigationURI(
@@ -503,7 +504,8 @@ declare function dts-util:buildNavigationURI(
     $start as xs:string?,
     $end as xs:string?,
     $down as xs:integer?,
-    $tree as xs:string?
+    $tree as xs:string?,
+    $lang as xs:string?
 ) as xs:string {
     let $parameters := map {
         "resource": $resource,
@@ -511,9 +513,10 @@ declare function dts-util:buildNavigationURI(
         "start": $start,
         "end": $end,
         "down": $down,
-        "tree": $tree
+        "tree": $tree,
+        "lang": $lang
     }
-    let $parameterNames := ("resource", "ref", "start", "end", "down", "tree")
+    let $parameterNames := ("resource", "ref", "start", "end", "down", "tree", "lang")
     let $assignedParameters :=
         for $parameterName in $parameterNames
         let $value := map:get($parameters, $parameterName)
