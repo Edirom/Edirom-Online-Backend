@@ -49,6 +49,7 @@
         <entry key="mobile.Navigator_documents" value="Documents"/>
         <entry key="mobile.Navigator_externalResources" value="External resources"/>
         <entry key="mobile.ConcordanceNavigator_freeExploration" value="Free exploration"/>
+        <entry key="mobile.Views_noViewAvailable" value="No view available for this document yet"/>
         <entry key="mobile.ImageView_page" value="Page"/>
         <entry key="mobile.ImageView_selectAllVoices" value="All parts"/>
         <entry key="mobile.ImageView_noMeasureInSelectedVoices" value="No measure in the selected parts"/>

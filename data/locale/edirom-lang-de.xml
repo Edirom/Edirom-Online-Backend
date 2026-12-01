@@ -49,6 +49,7 @@
         <entry key="mobile.Navigator_documents" value="Dokumente"/>
         <entry key="mobile.Navigator_externalResources" value="Externe Ressourcen"/>
         <entry key="mobile.ConcordanceNavigator_freeExploration" value="Freies Erkunden"/>
+        <entry key="mobile.Views_noViewAvailable" value="Für dieses Dokument ist noch keine Ansicht verfügbar"/>
         <entry key="mobile.ImageView_page" value="Seite"/>
         <entry key="mobile.ImageView_selectAllVoices" value="Alle Stimmen"/>
         <entry key="mobile.ImageView_noMeasureInSelectedVoices" value="Kein Takt in den ausgewählten Stimmen"/>
