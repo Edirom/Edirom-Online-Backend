@@ -74,7 +74,7 @@ declare function linktarget:getView($type as xs:string, $docUri as xs:string, $d
             (true())
         
         else if ($type = 'desc_headerView') then
-            (exists($doc//mei:meiHead or $doc//tei:teiHeader))
+            (exists($doc//mei:meiHead) or exists($doc//tei:teiHeader))
         
         else if ($type = 'mei_textView') then
             (exists($doc//mei:annot[@type = 'descLink']))
@@ -107,7 +107,7 @@ declare function linktarget:getView($type as xs:string, $docUri as xs:string, $d
         then(exists($doc/html) or exists($doc/html:html) or contains($docUri, '.html'))
         
         else if($type = 'xml_xmlView')
-        then(exists($doc/mei:mei) or exists($doc/tei:TEI))
+        then(exists($doc/mei:mei) or exists($doc/tei:TEI) or local-name($doc/*[1]) = 'X3D')
         
         else if ($type = 'desc_xmlView') then
             (exists($doc//mei:annot[@type = 'descLink']))
