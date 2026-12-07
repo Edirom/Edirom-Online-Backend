@@ -39,6 +39,20 @@
         <entry key="controller.navigator.Navigator_ConcordanceDocuments" value="Weitere Dokumente"/>
         <entry key="controller.navigator.Navigator_ConcordanceExternalResources" value="Weitere Ressourcen"/>
 
+        <!-- Edirom Mobile -->
+        <entry key="mobile.Header_mainMenu" value="Hauptmenü"/>
+        <entry key="mobile.Header_home" value="Startseite"/>
+        <entry key="mobile.Header_editions" value="Editionen"/>
+        <entry key="mobile.Header_switchToDesktop" value="Zur Desktop-Ansicht wechseln"/>
+        <entry key="mobile.Pages_selectEdition" value="Edition auswählen"/>
+        <entry key="mobile.Navigator_documents" value="Dokumente"/>
+        <entry key="mobile.Navigator_externalResources" value="Externe Ressourcen"/>
+        <entry key="mobile.ConcordanceNavigator_freeExploration" value="Freies Erkunden"/>
+        <entry key="mobile.Views_noViewAvailable" value="Für dieses Dokument ist noch keine Ansicht verfügbar"/>
+        <entry key="mobile.ImageView_page" value="Seite"/>
+        <entry key="mobile.ImageView_selectAllVoices" value="Alle Stimmen"/>
+        <entry key="mobile.ImageView_noMeasureInSelectedVoices" value="Kein Takt in den ausgewählten Stimmen"/>
+
         <entry key="controller.window.Window_annotationView" value="Anmerkung"/>
         <entry key="controller.window.Window_headerView" value="Metadaten"/>
         <entry key="controller.window.Window_renderingView" value="Rendering"/>
@@ -74,6 +88,7 @@
         <entry key="view.desktop.TaskBar_home" value="Startseite"/>
         <entry key="view.desktop.TaskBar_work" value="Werk wählen"/>
         <entry key="view.desktop.TaskBar_search" value="Suche"/>
+        <entry key="view.desktop.TaskBar_switchToMobile" value="Zur mobilen Ansicht wechseln"/>
         <entry key="view.desktop.TaskBar_about" value="About"/>
         <entry key="view.desktop.TaskBar_searchWin" value="Öffne Suchfenster"/>
         <entry key="view.desktop.TaskBar_Sort_grid" value="Im Raster anordnen"/>
