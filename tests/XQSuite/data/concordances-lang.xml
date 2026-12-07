@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edition xmlns="http://www.edirom.de/ns/1.3" xml:id="xqsuite_concordances_lang">
+    <!--
+        Fixture for the concordance functions in data/xqm/concordance.xqm. The connections use
+        sameAs, which is resolved via id() - and eXist resolves id() only on stored documents,
+        never on constructed nodes. Hence a fixture rather than inline XML.
+
+        Deliberate properties, each exercised by tests/XQSuite/concordance-tests.xqm:
+
+        * On every level (concordance, group, connection) there are elements in German, in
+          English and without xml:lang.
+        * The names of groups and connections differ between German and English.
+        * The plist values of two language variants differ (lower case vs. upper case), so it
+          can be told which of the two a result was built from.
+        * One referencing connection has no xml:id of its own, another one has one.
+        * One connection references a connection which is itself tagged with another language.
+        * Some sameAs values are invalid: unknown ID, missing "#", or not pointing to a
+          connection.
+        * Connection names are unique, because the tests use them to select connections.
+    -->
+    <works>
+        <work xml:id="test-work">
+            <concordances>
+                <concordance xml:id="conc-groups">
+                    <names>
+                        <name xml:lang="de">Bandkonkordanz</name>
+                        <name xml:lang="en">Book Concordance</name>
+                    </names>
+                    <groups>
+                        <names>
+                            <name xml:lang="de">Fassung</name>
+                            <name xml:lang="en">Version</name>
+                        </names>
+                        <group xml:id="grp-de" xml:lang="de">
+                            <names>
+                                <name xml:lang="de">Deutsch</name>
+                            </names>
+                            <connections>
+                                <connection xml:id="p1" name="Seite 1" plist="abcd"/>
+                                <connection xml:id="p2" name="Seite 2" plist="efgh"/>
+                            </connections>
+                        </group>
+                        <group xml:id="grp-en" xml:lang="en">
+                            <names>
+                                <name xml:lang="en">English</name>
+                            </names>
+                            <connections>
+                                <connection sameAs="#p1" name="Page 1" plist="ABCD"/>
+                                <connection xml:id="p2-en" sameAs="#p2" name="Page 2" plist="EFGH"/>
+                            </connections>
+                        </group>
+                        <group xml:id="grp-all">
+                            <names>
+                                <name xml:lang="de">Alle</name>
+                                <name xml:lang="en">All</name>
+                            </names>
+                            <connections>
+                                <names>
+                                    <name xml:lang="de">Takt</name>
+                                    <name xml:lang="en">Bar</name>
+                                </names>
+                                <connection xml:id="c-de" xml:lang="de" name="German" plist="x"/>
+                                <connection xml:id="c-en" xml:lang="en" sameAs="#c-de" name="English" plist="x"/>
+                                <connection xml:id="c-all" name="untagged" plist="x"/>
+                                <connection xml:id="c-dangling" sameAs="#no-such-id" name="dangling" plist="x"/>
+                                <connection xml:id="c-no-hash" sameAs="p1" name="no hash" plist="x"/>
+                                <connection xml:id="c-wrong-type" sameAs="#grp-de" name="wrong type" plist="x"/>
+                            </connections>
+                        </group>
+                    </groups>
+                </concordance>
+                <concordance xml:id="conc-de" xml:lang="de">
+                    <names>
+                        <name xml:lang="de">Nur deutsch</name>
+                    </names>
+                </concordance>
+                <concordance xml:id="conc-en" xml:lang="en">
+                    <names>
+                        <name xml:lang="en">English only</name>
+                    </names>
+                </concordance>
+                <concordance xml:id="conc-connections">
+                    <names>
+                        <name xml:lang="de">Ohne Gruppen</name>
+                        <name xml:lang="en">Without groups</name>
+                    </names>
+                    <connections>
+                        <connection xml:id="d1" name="direct" plist="ijkl"/>
+                    </connections>
+                </concordance>
+            </concordances>
+        </work>
+        <work xml:id="test-work-without-concordances"/>
+    </works>
+</edition>
