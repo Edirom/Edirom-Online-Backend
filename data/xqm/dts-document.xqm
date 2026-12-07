@@ -396,7 +396,7 @@ declare function dts-document:isMediaTypeCompatible(
     else if ($namespace eq "edirom") then
         contains($mediaType, "application/xml") or contains($mediaType, "text/xml")
     else if ($namespace eq "x3d") then
-        exists($mediaType) and $mediaType eq "model/x3d+xml"
+        contains($mediaType, "application/xml") or contains($mediaType, "text/xml") or $mediaType eq "model/x3d+xml"
     else
         false()
 };
@@ -783,11 +783,16 @@ declare function dts-document:document(
                 transform:transform($outputXmlRaw, $xslPrepare, <parameters/>)
 
         let $output :=
-            if ($isX3d) then
+            if ($isX3d and $mediaType eq "model/x3d+xml") then
                 serialize($outputXml, map {
                     "method": "xml",
                     "omit-xml-declaration": true()
                 })
+            else if ($isX3d) then
+                (: generic XML request (e.g. the XML view): return the node —
+                 : a pre-serialized string would get entity-escaped again by
+                 : the response serializer :)
+                document { $outputXml }
             else if (contains($mediaType, "xml") and map:contains($xmlParameters, "unwrap") and map:get($xmlParameters, "unwrap") eq true()) then
                 (: Remove DTS wrapper :)
                 let $xslUnwrap := eutil:getDoc($eutil:xsltBase || '/removeDtsWrapper.xsl')

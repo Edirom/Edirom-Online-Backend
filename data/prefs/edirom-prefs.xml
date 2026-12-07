@@ -37,7 +37,7 @@
             <option key="realm" value="realmName" />
             <option key="client_id" value="resource-name" />
             <option key="script"
-                value="resources/web-components/edirom-keycloak-handler/keycloak-handler.js" />
+                value="resources/js/edirom-keycloak-handler/keycloak-handler.js" />
         </web-component>
     </web-components> -->
 </prefs>
