@@ -3,6 +3,19 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the chapters of a TEI text as a JSON array.
+ :
+ : Request parameters:
+ : "uri" is the URI of the text document, "mode" is passed on to teitext:getChapterPageId to
+ : determine the page of each entry.
+ :
+ : Each entry is an object with "id", "name" and "pageId". Entries are created for
+ : tei:div[@type='chapter'] and tei:div1 elements, for tei:milestone[@unit='number'] elements
+ : (ordered by their numeric @n), and for each tei:div[@type='scene'] within a
+ : tei:div[@type='act'].
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

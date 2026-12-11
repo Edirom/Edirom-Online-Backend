@@ -3,6 +3,19 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the measures of a movement (mdiv) as JSON, grouped by measure number.
+ :
+ : Measures that share a number or label (e.g. the same measure in several parts) are merged
+ : into one entry. Labels containing ranges such as "1–4" are expanded into individual numbers.
+ :
+ : Request parameters:
+ :   - uri: URI of the MEI document
+ :   - mdiv: xml:id of the movement
+ :
+ : @return a JSON array of objects with the keys "id", "measures", "mdivs" and "name"
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace functx = "http://www.functx.com";
@@ -95,6 +108,7 @@ declare function local:get-score-measures($measures as element(mei:measure)*) as
  :
  : @param $mdiv The mdiv element
  : @param $mdivID The ID of the mdiv
+ : @param $hasParts Whether the mdiv is organized in parts (true) or as a score (false)
  : @return An array of measure maps with the keys "id", "measures", "mdivs", and "name"
  :)
 declare function local:getMeasures($mdiv as element(mei:mdiv)?, $mdivID as xs:string?, $hasParts as xs:boolean) as array(*)* {

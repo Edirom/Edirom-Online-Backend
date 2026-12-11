@@ -4,7 +4,17 @@ xquery version "3.1";
  :)
 
 (:~
-    Returns a JSON sequence with all anotations in a specific text.
+    Returns a JSON sequence with all annotations in a specific text.
+
+    The annotations are looked up in the given edition. An annotation is returned if its
+    @plist references the text identified by the request parameter <code>uri</code>.
+
+    Request parameters:
+    <ul>
+        <li><code>edition</code>: xmldb-URI of the Edirom edition file</li>
+        <li><code>uri</code>: URI of the text to search annotations for</li>
+        <li><code>mode</code>: optional; <code>taxonomies</code> adds taxonomy information</li>
+    </ul>
 
     @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 :)
@@ -30,15 +40,17 @@ declare option output:media-type "application/json";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~ Request parameter <code>mode</code>; the value <code>taxonomies</code> adds taxonomy classes to each annotation. :)
 declare variable $mode := request:get-parameter('mode', '');
 
 (: FUNCTION DECLARATIONS =================================================== :)
 
 (:~
-    Finds all annotations in all works.
+    Finds all annotations in an edition that reference a specific text.
 
-    @param $elems The elements to check (most likely measures and zones)
-    @returns A sequence of annotation elements
+    @param $uri The URI of the text; it is used as a regular expression to match against @plist
+    @param $edition The xmldb-URI of the Edirom edition file
+    @return A sequence of mei:annot elements
 :)
 declare function local:findAnnotations($uri as xs:string, $edition as xs:string) as element(mei:annot)* {
     
@@ -46,6 +58,18 @@ declare function local:findAnnotations($uri as xs:string, $edition as xs:string)
     edition:collection($edition)//mei:annot[matches(@plist, $uri)]
 };
 
+(:~
+    Creates the JSON representation of a sequence of annotations.
+
+    Each annotation becomes a map with the keys <code>id</code>, <code>plist</code>,
+    <code>svgList</code> (always empty here), <code>fn</code>, <code>uri</code>,
+    <code>priority</code> and <code>categories</code>. In <code>taxonomies</code> mode the key
+    <code>taxonomyClasses</code> is added.
+
+    @param $uriSharp The URI of the text with a trailing '#'; only @plist entries starting with it are kept
+    @param $annotations The mei:annot elements to process
+    @return An array of maps, one per annotation
+:)
 declare function local:getAnnotations($uriSharp as xs:string, $annotations as element()*) as array(*) {
     array {
         for $annotation in $annotations
@@ -86,6 +110,8 @@ declare function local:getAnnotations($uriSharp as xs:string, $annotations as el
                 $baseMap
     }
 };
+
+(: QUERY BODY ============================================================== :)
 
 let $edition := request:get-parameter('edition', '')
 let $uri := request:get-parameter('uri', '')

@@ -3,6 +3,23 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Renders a selected part of a TEI document as HTML.
+ :
+ : The document is first reduced with reduceToSelection.xsl to the selected element and
+ : the given subtree root. The result is then transformed with the stylesheet referenced
+ : by the document's xml-stylesheet processing instruction (type "text/xsl"), or with
+ : the default teiBody2HTML.xsl if there is none. The image prefix is only passed
+ : to the default stylesheet.
+ :
+ : @param $uri URI of the TEI document
+ : @param $selectionId ID of the element to keep
+ : @param $subtreeRoot ID of the root of the subtree that contains the selection
+ : @param $idPrefix prefix for generated ID values
+ : @param $edition ID of the edition, used to look up preferences
+ : @return the transformed HTML
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace edition = "http://www.edirom.de/xquery/edition" at "../xqm/edition.xqm";
@@ -24,9 +41,12 @@ declare option output:omit-xml-declaration "yes";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~ ID of the current edition (request parameter). :)
 declare variable $edition := request:get-parameter('edition', '');
+(:~ Image server URL from the edition preferences (currently unused). :)
 declare variable $imageserver := edition:getPreference('image_server', $edition);
 
+(:~ Image path prefix from the edition preferences, passed to the default stylesheet as "graphicsPrefix". :)
 declare variable $imagePrefix := edition:getPreference('image_prefix', $edition);
 
 (: QUERY BODY ============================================================== :)

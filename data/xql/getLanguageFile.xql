@@ -6,6 +6,15 @@ xquery version "3.1";
 (:~
  : Returns a language file as JSON or XML.
  :
+ : The UI language is determined via eutil:getSetLanguage(). In JSON mode the keys of the
+ : core language file and of the edition-specific (project) language file are merged into
+ : one map; project entries take precedence. Otherwise the core language file is returned as XML.
+ :
+ : Request parameters:
+ : - mode: 'json' for a JSON response, any other value for XML
+ : - edition: URI of the Edition whose project language file is merged in (JSON mode)
+ :
+ : @return The language file as XML, or a JSON object with the fields lang, version and keys
  : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
  :)
 

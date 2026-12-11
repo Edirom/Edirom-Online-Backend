@@ -3,6 +3,28 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Renders a TEI text document as an HTML fragment.
+ :
+ : The document is transformed in two XSLT passes:
+ : 1. The stylesheet referenced by the document's xml-stylesheet processing instruction
+ :    (type "text/xsl") is applied. If there is none, the default TEI body stylesheet
+ :    (teiBody2HTML.xsl) is used.
+ : 2. edirom_idPrefix.xsl prefixes all IDs, so they stay unique when the same object is
+ :    opened several times.
+ :
+ : Before transformation the document can optionally be narrowed down to the hits of a
+ : full-text query (term) or reduced to a single page (page).
+ :
+ : @param $uri URI of the TEI document
+ : @param $idPrefix prefix for generated ID values
+ : @param $term optional full-text search term; hits are expanded for highlighting
+ : @param $path currently unused
+ : @param $page optional facsimile ID (without "#") of the page to which the document is reduced
+ : @param $edition ID of the edition, used to look up preferences and language
+ : @return a div element with the attributes and content of the resulting XHTML body
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace edition = "http://www.edirom.de/xquery/edition" at "../xqm/edition.xqm";

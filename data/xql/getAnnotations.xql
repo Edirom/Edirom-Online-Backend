@@ -6,6 +6,18 @@ xquery version "3.1";
 (:~
 : Returns a JSON representation of all Annotations of a document.
 :
+: The result is a map with the keys <code>success</code>, <code>total</code> (number of
+: editorial comments in the document) and <code>annotations</code>. In <code>taxonomies</code>
+: mode the keys <code>fields</code> (all keys used by the annotations) and
+: <code>emptyFields</code> (keys that are empty in every annotation) are added.
+:
+: Request parameters:
+: <ul>
+:   <li><code>edition</code>: xmldb-URI of the Edirom edition file</li>
+:   <li><code>uri</code>: URI of the document; a fragment after '#' is ignored</li>
+:   <li><code>mode</code>: optional; <code>taxonomies</code> adds taxonomy information</li>
+: </ul>
+:
 : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 : @author Benjamin W. Bohl <b.w.bohl@gmail.com>
 :)
@@ -35,8 +47,13 @@ declare option output:media-type "application/json";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~ Request parameter <code>edition</code>: the xmldb-URI of the Edirom edition file. :)
 declare variable $EDITION := request:get-parameter('edition', '');
+
+(:~ Request parameter <code>uri</code>: the URI of the document whose annotations are returned. :)
 declare variable $URI := request:get-parameter('uri', '');
+
+(:~ Request parameter <code>mode</code>; the value <code>taxonomies</code> enables the taxonomy output. :)
 declare variable $MODE := request:get-parameter('mode', '');
 
 

@@ -3,6 +3,21 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Performs a full-text search in an edition and returns the results as an HTML fragment.
+ :
+ : Searches TEI texts and titles, MEI documents and titles, editorial comments (by text or
+ : xml:id) and HTML documents (with or without XHTML namespace). Hits are ranked by score.
+ : Each result shows the localized title and a keyword-in-context summary; only the first
+ : three matches per document are visible, the rest can be expanded.
+ :
+ : Request parameters:
+ :   - edition: URI of the edition
+ :   - term: the search term
+ :
+ : @return an HTML div with the class "searchResult"
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace kwic = "http://exist-db.org/xquery/kwic";
@@ -30,6 +45,10 @@ declare option output:media-type "text/html";
  : Callback function for `kwic:get-summary`
  : Contrary to the documentation at https://exist-db.org/exist/apps/doc/kwic (1Q18)
  : this function has to return a node(), see https://github.com/eXist-db/exist/issues/4239
+ :
+ : @param $node The text node of the context
+ : @param $mode "before" for context preceding the match, otherwise context following it
+ : @return A text node with the content padded by a space on the side facing the match
  :)
 declare function local:filter($node as node(), $mode as xs:string) as node()? {
     if ($mode eq 'before') then
@@ -38,6 +57,13 @@ declare function local:filter($node as node(), $mode as xs:string) as node()? {
         text { concat(' ', $node) }
 };
 
+(:~
+ : Builds a positional path to a node, e.g. "/TEI[1]/text[1]/body[1]/p[3]".
+ : Positions count preceding siblings with the same local name.
+ :
+ : @param $node The node to describe
+ : @return The path as xs:string
+ :)
 declare function local:getPath($node as node()) as xs:string {
     let $localName := local-name($node)
     let $parentPath :=
