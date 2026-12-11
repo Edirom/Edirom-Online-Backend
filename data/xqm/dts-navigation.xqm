@@ -5,6 +5,10 @@ xquery version "3.1";
 
  (:~
  : This module implements the navigation endpoint for the Distributed Text Services API.
+ : It builds the XML-based JSON representation (json:value) of a DTS Navigation response:
+ : the Resource object, the requested boundary units (ref, or start and end) and the
+ : member array of CitableUnits. The module contains no REST annotations; the endpoint
+ : function dts-navigation:navigation is meant to be called by a route handler.
  :
  : @author Francesco Maccarini
  :)
@@ -70,6 +74,7 @@ is the default CitationTree and cannot have an identifier.
  :
  : @param $citationTrees The citation tree elements to convert.
  : @return The CitationTree objects, or an empty JSON array representation.
+ : @see dts-navigation:buildCiteStructureObject
  :)
 declare function dts-navigation:buildCitationTreesObjects(
     $citationTrees as element(citeStructure)*
@@ -93,10 +98,14 @@ declare function dts-navigation:buildCitationTreesObjects(
 
 (:~
  : Builds the XML-based JSON representation of a DTS Resource object.
+ : The endpoint URIs are built from the base URL of the current request.
  :
  : @param $document The document represented by the resource.
  : @param $resource The resource identifier.
  : @return The Resource object with endpoint URIs and citation trees.
+ : @see dts-util:buildCollectionURI
+ : @see dts-util:buildNavigationURI
+ : @see dts-util:buildDocumentURI
  :)
 declare function dts-navigation:buildResourceObject(
     $document as document-node(),
@@ -118,15 +127,27 @@ declare function dts-navigation:buildResourceObject(
 
 (:~
  : Returns the display title for a citable unit when one is available.
+ : This version uses the current application language.
  :
  : @param $selection The selected citable unit
  : @param $namespace The standardized namespace prefix of the containing document
  : @return The display title, or an empty string when no title is available
+ : @see dts-navigation:getTitle#3
  :)
 declare function dts-navigation:getTitle($selection as node(), $namespace as xs:string) as xs:string {
     dts-navigation:getTitle($selection, $namespace, eutil:getSetLanguage(()))
 };
 
+(:~
+ : Returns the display title for a citable unit in the given language.
+ : TEI elements use the chapter name; MEI movements use @label, surfaces use their title,
+ : and parts use the localized label from the header with @label as fallback.
+ :
+ : @param $selection The selected citable unit
+ : @param $namespace The standardized namespace prefix of the containing document
+ : @param $lang The language for localized labels
+ : @return The display title, or an empty string when no title is available
+ :)
 declare function dts-navigation:getTitle($selection as node(), $namespace as xs:string, $lang as xs:string?) as xs:string {
     if ($namespace eq "tei" and $selection instance of element()) then
         teitext:getChapterName($selection treat as element())
@@ -158,6 +179,10 @@ declare function dts-navigation:getTitle($selection as node(), $namespace as xs:
 
 (:~
  : Finds the header declaration referenced by a part's staff definition.
+ : The references are taken from the part's @sameas and from the @decls of its staff definitions.
+ :
+ : @param $selection The MEI part
+ : @return The first element in the MEI header whose @xml:id is referenced, or the empty sequence
  :)
 declare function dts-navigation:getPartInHeader($selection as element(mei:part)) as element()? {
     let $references := ($selection/@sameas, $selection//mei:staffDef/@decls)
@@ -192,6 +217,12 @@ declare function dts-navigation:getPageId($selection as node(), $namespace as xs
 
 (:~
  : Returns part-specific extension metadata when available.
+ : For an MEI part, the part ID and the flags "selectedByDefault" and "selected" are returned;
+ : both flags are true when the part does not point to another part through @sameas.
+ :
+ : @param $selection The selected citable unit
+ : @param $namespace The standardized namespace prefix of the containing document
+ : @return The partId, selectedByDefault and selected elements for an MEI part, otherwise an empty sequence
  :)
 declare function dts-navigation:getPartExtensionsMetadata($selection as node(), $namespace as xs:string) as element()* {
     if ($namespace eq "mei" and $selection instance of element(mei:part)) then
@@ -215,10 +246,12 @@ declare function dts-navigation:getPartExtensionsMetadata($selection as node(), 
 (: TODO: Add context to extensions :)
 (:~
  : Builds the metadata objects for a DTS CitableUnit.
+ : This version uses the current application language.
  :
  : @param $selection The selected citable unit
  : @param $namespace The standardized namespace prefix of the containing document
  : @return The dublinCore and extensions objects
+ : @see dts-navigation:buildMetadataForCitableUnit#3
  :)
 declare function dts-navigation:buildMetadataForCitableUnit(
     $selection as node(),
@@ -227,6 +260,17 @@ declare function dts-navigation:buildMetadataForCitableUnit(
     dts-navigation:buildMetadataForCitableUnit($selection, $namespace, eutil:getSetLanguage(()))
 };
 
+(:~
+ : Builds the metadata objects for a DTS CitableUnit in the given language.
+ :
+ : @param $selection The selected citable unit
+ : @param $namespace The standardized namespace prefix of the containing document
+ : @param $lang The language for localized labels
+ : @return The dublinCore object with the title and the extensions object with page and part metadata
+ : @see dts-navigation:getTitle
+ : @see dts-navigation:getPageId
+ : @see dts-navigation:getPartExtensionsMetadata
+ :)
 declare function dts-navigation:buildMetadataForCitableUnit(
     $selection as node(),
     $namespace as xs:string,
@@ -243,6 +287,7 @@ declare function dts-navigation:buildMetadataForCitableUnit(
 
 (:~
  : Builds the child elements for the XML-based JSON representation of a DTS CitableUnit object.
+ : This version uses the current application language.
  :
  : The supplied selection is the resolved node. The matched
  : citation structure determines the unit level and cite type. If the unit is
@@ -254,6 +299,7 @@ declare function dts-navigation:buildMetadataForCitableUnit(
  : @param $ref The reference identifying the citable unit
  : @param $namespace The standardized namespace prefix of the containing document
  : @return The citable unit child elements containing its identifier, type, level, parent, and cite type
+ : @see dts-navigation:buildCitableUnitObject#5
  :)
 declare function dts-navigation:buildCitableUnitObject(
     $selection as node(),
@@ -264,6 +310,18 @@ declare function dts-navigation:buildCitableUnitObject(
     dts-navigation:buildCitableUnitObject($selection, $citationTree, $ref, $namespace, eutil:getSetLanguage(()))
 };
 
+(:~
+ : Builds the child elements for the XML-based JSON representation of a DTS CitableUnit object
+ : in the given language. The metadata (dublinCore and extensions) is appended.
+ :
+ : @param $selection The resolved node
+ : @param $citationTree The citation structure for the resolved node
+ : @param $ref The reference identifying the citable unit
+ : @param $namespace The standardized namespace prefix of the containing document
+ : @param $lang The language for localized labels
+ : @return The citable unit child elements containing its identifier, type, level, parent, cite type and metadata
+ : @see dts-navigation:buildMetadataForCitableUnit
+ :)
 declare function dts-navigation:buildCitableUnitObject(
     $selection as node(),
     $citationTree as element(citeStructure),
@@ -293,6 +351,15 @@ declare function dts-navigation:buildCitableUnitObject(
 
 (:~
  : Builds a virtual measure CitableUnit using the metadata of its underlying measure.
+ : The cite type is replaced with "VirtualMeasure".
+ :
+ : @param $selection The physical measure the virtual measure is based on
+ : @param $citationTree The citation structure for a physical measure
+ : @param $ref The virtual measure reference
+ : @param $namespace The standardized namespace prefix of the containing document
+ : @param $lang The language for localized labels
+ : @return The citable unit child elements, with the cite type "VirtualMeasure"
+ : @see dts-navigation:buildCitableUnitObject
  :)
 declare function dts-navigation:buildVirtualMeasureCitableUnitObject(
     $selection as node(),
@@ -314,6 +381,7 @@ declare function dts-navigation:buildVirtualMeasureCitableUnitObject(
  : Selected elements are starting units; a document supplies all matching starting units.
  : Members are emitted parent-first, with units at each traversal step in document order.
  : Descendants belonging to a nested unit of the same parent type are excluded.
+ : This version uses the current application language.
  :
  : @param $selection The document or already-selected citable elements
  : @param $citeStructure The starting citation structures, retaining their tree ancestors
@@ -322,6 +390,7 @@ declare function dts-navigation:buildVirtualMeasureCitableUnitObject(
  :                         an empty value includes none
  : @param $namespace The standardized namespace prefix of the containing document
  : @return Individual member elements, each containing one CitableUnit
+ : @see dts-navigation:buildMemberArray#5
  :)
 declare function dts-navigation:buildMemberArray(
     $selection as node()*,
@@ -332,6 +401,20 @@ declare function dts-navigation:buildMemberArray(
     dts-navigation:buildMemberArray($selection, $citeStructure, $remainingLevels, $namespace, eutil:getSetLanguage(()))
 };
 
+(:~
+ : Builds a flat sequence of CitableUnit members by traversing citation levels,
+ : using the given language for localized labels. The function recurses into the
+ : child citation structures while levels remain.
+ :
+ : @param $selection The document or already-selected citable elements
+ : @param $citeStructure The starting citation structures, retaining their tree ancestors
+ : @param $remainingLevels The number of levels still to include: 1 includes only the starting level, -1 includes all levels, and 0 or an empty value includes none
+ : @param $namespace The standardized namespace prefix of the containing document
+ : @param $lang The language for localized labels
+ : @return Individual member elements, each containing one CitableUnit
+ : @see dts-util:getCiteStructureMatches
+ : @see dts-util:findCiteStructureMatches
+ :)
 declare function dts-navigation:buildMemberArray(
     $selection as node()*,
     $citeStructure as element(citeStructure)*,
@@ -390,6 +473,7 @@ declare function dts-navigation:buildMemberArray(
 
 (:~
  : Builds member objects for the ref and down=0 special case.
+ : This version uses the current application language.
  :
  : If $down = 0 and $ref is present, information about the CitableUnit
  : identified by ref along with a member property that is an array
@@ -400,6 +484,7 @@ declare function dts-navigation:buildMemberArray(
  : @param $citeStructure The citation structure for the referenced node
  : @param $namespace The standardized namespace prefix of the containing document
  : @return Matching XML siblings, including the referenced unit, in document order
+ : @see dts-navigation:buildMemberArrayRefDownZero#4
  :)
 declare function dts-navigation:buildMemberArrayRefDownZero(
     $selection as node(),
@@ -409,6 +494,17 @@ declare function dts-navigation:buildMemberArrayRefDownZero(
     dts-navigation:buildMemberArrayRefDownZero($selection, $citeStructure, $namespace, eutil:getSetLanguage(()))
 };
 
+(:~
+ : Builds member objects for the ref and down=0 special case in the given language.
+ : The members are the siblings of the referenced node that match the citation structure,
+ : including the referenced node itself.
+ :
+ : @param $selection The referenced node
+ : @param $citeStructure The citation structure for the referenced node
+ : @param $namespace The standardized namespace prefix of the containing document
+ : @param $lang The language for localized labels
+ : @return A member element for each matching sibling, in document order
+ :)
 declare function dts-navigation:buildMemberArrayRefDownZero(
     $selection as node(),
     $citeStructure as element(citeStructure),
@@ -430,6 +526,7 @@ declare function dts-navigation:buildMemberArrayRefDownZero(
  : @param $measures The physical MEI measures represented by the virtual measure
  : @param $citeStructure The citation structure for a physical measure
  : @param $namespace The standardized namespace prefix of the containing document
+ : @param $lang The language for localized labels
  : @return A member object for each physical measure
  :)
 declare function dts-navigation:buildVirtualMeasureMemberArray(
@@ -447,6 +544,7 @@ declare function dts-navigation:buildVirtualMeasureMemberArray(
 
 (:~
  : Returns the navigation structure for a given resource.
+ : This version uses the current application language for localized labels.
  :
  : @param $resource The resource for which to retrieve the navigation structure.
  : @param $ref The reference point within the resource (optional).
@@ -454,6 +552,8 @@ declare function dts-navigation:buildVirtualMeasureMemberArray(
  : @param $end The ending point of the navigation (optional).
  : @param $down The depth of the navigation tree (optional).
  : @param $tree The citation tree identifier to use (optional).
+ : @return The DTS Navigation object as XML-based JSON representation.
+ : @see dts-navigation:navigation#7
  :)
 declare function dts-navigation:navigation(
     $resource as xs:string,
@@ -468,7 +568,22 @@ declare function dts-navigation:navigation(
 
 (:~
  : Returns the navigation structure using an explicitly selected label language.
+ :
+ : The parameters are validated first. The resource is then loaded and the citation tree selected.
+ : A virtual measure ref, which denotes a measure number across all parts, is resolved in an MEI
+ : document with the "musicStructure" citation tree. The result contains the Resource object, the
+ : boundary units (ref, or start and end) and the members requested through down.
+ :
+ : @param $resource The resource for which to retrieve the navigation structure.
+ : @param $ref The reference point within the resource (optional).
+ : @param $start The starting point of the navigation (optional).
+ : @param $end The ending point of the navigation (optional).
+ : @param $down The depth of the navigation tree (optional): -1 for all levels, 0 for the siblings of ref.
+ : @param $tree The citation tree identifier to use (optional).
  : @param $requestedLang The language to use for localized labels; the application language is used when empty.
+ : @return The DTS Navigation object as XML-based JSON representation.
+ : @error errors:InvalidParametersError if ref is combined with start or end, only one of start and end is given, no ref, start, end or down is given, down is 0 without ref, down is below -1, or down is used with a virtual measure ref
+ : @error errors:NotFoundError if the resource or the requested citable units cannot be found
  :)
 declare function dts-navigation:navigation(
     $resource as xs:string,

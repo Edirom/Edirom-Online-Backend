@@ -6,6 +6,8 @@ xquery version "3.1";
 
 (:~
  : This module provides library functions for handling MEI taxonomies.
+ : It extracts metadata, categories, descriptions, heads, labels and languages
+ : from mei:taxonomy and mei:category elements.
  :
  : @author Benjamin W. Bohl <b.w.bohl@gmail.com>
  :)
@@ -34,6 +36,7 @@ declare namespace request = "http://exist-db.org/xquery/request";
  :
  : @param $element An mei:taxonomy or mei:category element.
  : @return map(*) containing metadata such as categories, descriptions, heads, id, label, and languages.
+ : @error err:XPTY0004 if the element is neither an mei:taxonomy nor an mei:category.
  :)
 declare function taxonomy:get-metadata( $element as element( * ) )
 as map( * )
@@ -62,6 +65,8 @@ as map( * )
  :
  : @param $element An mei:taxonomy or mei:category element.
  : @return array(*)* Array of metadata maps for each child category.
+ : @error err:XPTY0004 if the element is neither an mei:taxonomy nor an mei:category.
+ : @see taxonomy:get-metadata
  :)
 declare function taxonomy:get-categories( $element as element( * ) )
 as array( * )*
@@ -81,6 +86,7 @@ as array( * )*
  :
  : @param $element An mei:category element.
  : @return map(*) containing descriptions, id, label, languages, and taxonomy reference.
+ : @see taxonomy:get-root-identifying-string
  :)
 declare function taxonomy:get-category( $element as element( mei:category ) )
 as map( * )
@@ -108,6 +114,7 @@ as map( * )
  : @param $element a mei:taxonomy or mei:category element
  : @param $languages array(*) Array of language codes.
  : @return map(*) with language codes as keys and description strings as values.
+ : @error err:XPTY0004 if the element is neither an mei:taxonomy nor an mei:category.
  :)
 declare function taxonomy:get-descs( $element as element( * ), $languages as array( * ) )
 as map( * )
@@ -129,6 +136,7 @@ as map( * )
  : @param $element a mei:taxonomy or mei:category element
  : @param $languages array(*) Array of language codes.
  : @return map(*) with language codes as keys and head strings as values.
+ : @error err:XPTY0004 if the element is neither an mei:taxonomy nor an mei:category.
  :)
 declare function taxonomy:get-heads( $element as element( * ), $languages as array( * ) )
 as map( * )
@@ -156,7 +164,9 @@ as map( * )
  :    (e.g. BAZ-GA) into per-top-level-category groups.
  : 3. The xml:id of the nearest ancestor mei:taxonomy itself as a last fallback.
  :
+ : @param $element The mei:taxonomy or mei:category element to find the identifier for
  : @return xs:string of the retrieved identifier
+ : @error err:XPTY0004 if none of the identifiers exists, because the result is cast to xs:string.
  :)
 declare function taxonomy:get-root-identifying-string( $element as element ( * ) )
 as xs:string
@@ -178,7 +188,9 @@ as xs:string
  : 1. @class fragment — the leaf category’s explicit declaration of its parent group
  : 2. @xml:id of the nearest ancestor mei:taxonomy — fallback for elements without @class
  :
+ : @param $element The mei:taxonomy or mei:category element to find the identifier for
  : @return xs:string of the retrieved identifier
+ : @error err:XPTY0004 if neither identifier exists, because the result is cast to xs:string.
  :)
 declare function taxonomy:get-parent-taxonomy-identifying-string( $element as element( * ) )
 as xs:string
@@ -197,6 +209,7 @@ as xs:string
  :
  : @param $element a mei:taxonomy or mei:category element, or empty sequence
  : @return xs:string? — empty if $element is absent or has no @xml:id and no labels
+ : @see eutil:getSetLanguage
  :)
 declare function taxonomy:get-label-localized-as-string( $element as element( * )? )
 as xs:string?
@@ -216,6 +229,7 @@ as xs:string?
  :
  : @param $element a mei:taxonomy or mei:category element
  : @return map(*) with language codes as keys and labels as values.
+ : @error err:XPTY0004 if the element is neither an mei:taxonomy nor an mei:category.
  :)
 declare function taxonomy:get-labels( $element as element( * ) )
 as map ( * )
@@ -248,6 +262,7 @@ as map ( * )
  : @param $element a mei:taxonomy or mei:category element
  : @param $languages array(*) an array with language codes
  : @return map(*) with language codes as keys and labels as values.
+ : @error err:XPTY0004 if the element is neither an mei:taxonomy nor an mei:category.
  :)
 declare function taxonomy:get-labels( $element as element( * ), $languages as array( * )? )
 as map ( * )
@@ -292,6 +307,7 @@ as map ( * )
  :
  : @param $element a mei:taxonomy or mei:category element
  : @return array(*) Array of distinct language codes.
+ : @error err:XPTY0004 if the element is neither an mei:taxonomy nor an mei:category.
  :)
 declare function taxonomy:get-languages( $element as element( * ) )
 as array( * )

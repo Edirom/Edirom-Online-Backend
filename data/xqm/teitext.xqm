@@ -4,7 +4,9 @@ xquery version "3.1";
  :)
 
 (:~
- : This module provides library functions for Texts
+ : This module provides library functions for Texts.
+ : A text is a TEI document; the functions cover type detection, labels and
+ : display names for structural units such as chapters and scenes.
  :
  : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
  :)
@@ -22,10 +24,11 @@ declare namespace tei="http://www.tei-c.org/ns/1.0";
 (: FUNCTION DECLARATIONS =================================================== :)
 
 (:~
- : Returns whether a document is a work or not
+ : Returns whether a document is a text or not.
+ : A document is considered a text if its root element is tei:TEI.
  :
  : @param $uri The URI of the document
- : @return Is work or not
+ : @return `true()` if the document is a TEI text, otherwise `false()`
  :)
 declare function teitext:isText($uri as xs:string) as xs:boolean {
 
@@ -34,9 +37,10 @@ declare function teitext:isText($uri as xs:string) as xs:boolean {
 };
 
 (:~
- : Returns a text's label
+ : Returns a text's label, localized to the language of the edition
  :
- : @param $source The URIs of the Text's document to process
+ : @param $uri The URI of the text's document to process
+ : @param $edition The edition used to determine the label language
  : @return The label
  :)
 declare function teitext:getLabel($uri as xs:string, $edition as xs:string) as xs:string {
@@ -51,7 +55,7 @@ declare function teitext:getLabel($uri as xs:string, $edition as xs:string) as x
  : Whitespace in chapter labels is normalized.
  :
  : @param $elem The TEI element whose display name to return
- : @return The display name
+ : @return The display name, or an empty string for other elements
  :)
 declare function teitext:getChapterName($elem as element()) as xs:string {
     if (($elem/local-name() = 'div' and $elem[@type = 'chapter']) or $elem/local-name() = 'div1') then
