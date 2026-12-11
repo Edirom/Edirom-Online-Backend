@@ -3,6 +3,21 @@ xquery version "3.1";
  : Copyright: For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns summary information about the editorial comments (annotations) of a document as JSON.
+ :
+ : Considers all mei:annot elements of type "editorialComment" that are either contained in the
+ : document itself or reference it through @plist from anywhere in the edition.
+ :
+ : Request parameters:
+ :   - uri: URI of the MEI document
+ :   - edition: URI of the edition
+ :   - lang: language code used for localized taxonomy labels
+ :   - mode: "taxonomies" additionally returns the taxonomies array; any other value omits it
+ :
+ : @return a JSON object with the keys "categories", "priorities" and "count"
+ :         and, in "taxonomies" mode, "taxonomies"
+ :)
 
 (: IMPORTS ================================================================= :)
 
@@ -27,9 +42,16 @@ declare option output:media-type "application/json";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~ URI of the MEI document whose annotations are summarized. :)
 declare variable $uri := request:get-parameter('uri', '');
+
+(:~ URI of the edition that is searched for referencing annotations. :)
 declare variable $edition := request:get-parameter('edition', '');
+
+(:~ Language code used for localized labels. :)
 declare variable $lang := request:get-parameter('lang', '');
+
+(:~ Output mode; "taxonomies" adds the taxonomies array to the result. :)
 declare variable $mode := request:get-parameter('mode', '');
 
 

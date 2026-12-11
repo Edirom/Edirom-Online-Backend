@@ -3,6 +3,21 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Resolves a measure reference to its measure and movement as JSON.
+ :
+ : The measure ID may be a real xml:id or a virtual measure ID. It may also carry a query-like
+ : suffix: "tstamp2=Nm" determines the number of measures covered (N + 1), and everything
+ : after a "?" is dropped from the returned ID.
+ :
+ : Request parameters:
+ :   - id: URI of the MEI document
+ :   - measureId: measure ID, optionally with suffix
+ :
+ : @return a JSON object with the keys "measureId", "movementId" (empty if unresolved)
+ :         and "measureCount"
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

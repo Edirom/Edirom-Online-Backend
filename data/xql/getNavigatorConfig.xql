@@ -3,6 +3,21 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the navigator configuration of a work as HTML or JSON.
+ :
+ : The navigator definition (categories, items and separators) is read from the given work
+ : in the edition document. Names are localized using the requested language. In "json"
+ : mode the structure is streamed as JSON, otherwise it is rendered as an HTML fragment
+ : with collapsible categories and clickable items.
+ :
+ : @param $editionId URI of the edition document (request parameter)
+ : @param $workId ID of the work whose navigator definition is used (request parameter)
+ : @param $mode output mode; "json" for JSON, anything else for HTML (request parameter)
+ : @param $lang language code for localized names (request parameter)
+ : @return JSON streamed to the response in "json" mode, otherwise HTML div elements
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";
@@ -25,12 +40,24 @@ declare option output:omit-xml-declaration "yes";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~ Language code used to localize names (request parameter "lang"). :)
 declare variable $lang := request:get-parameter('lang', '');
 
 (: FUNCTION DECLARATIONS =================================================== :)
 
 (: HTML functions :)
 
+(:~
+ : Renders a navigator category as HTML.
+ :
+ : Top-level categories show a plain title. Nested categories get a collapsible title
+ : (initially folded) and a hidden item container. Child items and subcategories are
+ : rendered recursively. Only navigatorItem and navigatorCategory children are processed.
+ :
+ : @param $category the category to render
+ : @param $depth nesting level, starting at 1 for top-level categories
+ : @return a div element for the category
+ :)
 declare function local:getCategory-html($category as element(edirom:navigatorCategory), $depth as xs:integer) as element(div) {
     <div
         class="navigatorCategory{
@@ -84,6 +111,18 @@ declare function local:getCategory-html($category as element(edirom:navigatorCat
     </div>
 };
 
+(:~
+ : Renders a navigator item as a clickable HTML element.
+ :
+ : The item's @targets value has the form "link[key=value,...]". The part before the
+ : brackets is the link target and the bracket content is converted into a JavaScript
+ : object literal. The click handler calls loadLink(target, config). Targets starting
+ : with "javascript:" are executed directly instead.
+ :
+ : @param $item the item to render
+ : @param $depth nesting level, used for the CSS class
+ : @return a div element for the item
+ :)
 declare function local:getItem-html($item as element(edirom:navigatorItem), $depth as xs:integer) as element(div) {
     let $target := $item/replace(@targets, '\[.*\]', '')
     let $cfg := concat('{', replace(substring-before($item/substring-after(@targets, '['), ']'), '=', ':'), '}')
@@ -105,10 +144,23 @@ declare function local:getItem-html($item as element(edirom:navigatorItem), $dep
         </div>
 };
 
+(:~
+ : Renders a navigator separator as HTML.
+ :
+ : @return an empty div element with the class "navigatorSeparator"
+ :)
 declare function local:getSeparator-html() as element(div) {
     <div class="navigatorSeparator"></div>
 };
 
+(:~
+ : Renders a complete navigator definition as HTML.
+ :
+ : Processes the top-level items, separators and categories in document order.
+ :
+ : @param $navConfig the navigator definition of a work
+ : @return a sequence of div elements
+ :)
 declare function local:getDefinition-html($navConfig as element(edirom:navigatorDefinition)) as element(div)* {
     let $elems := $navConfig/*
     
@@ -126,6 +178,14 @@ declare function local:getDefinition-html($navConfig as element(edirom:navigator
 
 (: JSON functions :)
 
+(:~
+ : Converts a navigator category into a map for JSON serialization.
+ :
+ : Child items, separators and subcategories are converted recursively.
+ :
+ : @param $category the category to convert
+ : @return a map with the keys "type", "id", "sortNo", "name" and "items"
+ :)
 declare function local:getCategory-json($category as element(edirom:navigatorCategory)) as map(*) {
     let $items :=
         for $elem in $category/edirom:navigatorItem | $category/edirom:navigatorCategory | $category/edirom:navigatorSeparator
@@ -149,6 +209,12 @@ declare function local:getCategory-json($category as element(edirom:navigatorCat
         }
 };
 
+(:~
+ : Converts a navigator item into a map for JSON serialization.
+ :
+ : @param $item the item to convert
+ : @return a map with the keys "type", "id", "sortNo", "name" and "targets"
+ :)
 declare function local:getItem-json($item as element(edirom:navigatorItem)) as map(*) {
     map {
         "type": "navigatorItem",
@@ -159,12 +225,23 @@ declare function local:getItem-json($item as element(edirom:navigatorItem)) as m
     }
 };
 
+(:~
+ : Converts a navigator separator into a map for JSON serialization.
+ :
+ : @return a map with the key "type" set to "navigatorSeparator"
+ :)
 declare function local:getSeparator-json() as map(*) {
     map {
         "type": "navigatorSeparator"
     }
 };
 
+(:~
+ : Converts a complete navigator definition into a JSON array.
+ :
+ : @param $navConfig the navigator definition of a work
+ : @return an array of item, separator and category maps in document order
+ :)
 declare function local:getDefinition-json($navConfig as element(edirom:navigatorDefinition)) as array(*)? {
     let $elems := $navConfig/*
     

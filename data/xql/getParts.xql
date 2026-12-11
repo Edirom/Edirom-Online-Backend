@@ -3,6 +3,16 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the parts (instrumental and vocal voices) of an MEI document as JSON.
+ :
+ : Collects all mei:instrVoice and mei:perfRes elements. Parts with an @sameas attribute
+ : are not selected by default.
+ :
+ : @param $uri URI of the MEI document (request parameter)
+ : @return a JSON array of objects with the keys "label", "id", "selectedByDefault" and "selected"
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

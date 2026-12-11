@@ -3,6 +3,19 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the element name of the target of an internal link as plain text.
+ :
+ : The target is looked up by xml:id in the referenced document. If no element has that ID,
+ : it is tried as a virtual measure ID.
+ :
+ : Request parameters:
+ :   - uri: document URI, optionally followed by "#" and an internal ID, which may have a
+ :     "?" suffix that is ignored
+ :
+ : @return the local name of the target element (e.g. "measure"), or "unknown" if it cannot be resolved
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

@@ -7,6 +7,19 @@ xquery version "3.1";
 (:~
     Returns the HTML for a specific annotation for an AnnotationView.
 
+    The HTML contains a meta box with the annotation's priority, categories, taxonomy properties,
+    source sigla and annotation ID. Labels are localised via the edition's language files.
+    In <code>taxonomies</code> mode the flattened priority and category fields are labelled as
+    "legacy" and are omitted completely if the annotation is fully expressed by taxonomies.
+
+    Request parameters:
+    <ul>
+        <li><code>uri</code>: URI of the annotation in the form <code>document#xml:id</code></li>
+        <li><code>edition</code>: xmldb-URI of the Edirom edition file</li>
+        <li><code>lang</code>: language code for the labels</li>
+        <li><code>mode</code>: optional; <code>taxonomies</code> adds taxonomy information</li>
+    </ul>
+
     @author <a href="mailto:kepper@edirom.de">Johannes Kepper</a>
     @author <a href="mailto:bohl@edirom.de">Benjamin W. Bohl</a>
 :)
@@ -33,6 +46,9 @@ declare namespace request = "http://exist-db.org/xquery/request";
 declare option output:method "xhtml";
 declare option output:media-type "text/html";
 
+(: QUERY BODY ============================================================== :)
+
+(: request parameters and the annotation to describe :)
 let $lang := request:get-parameter('lang', '')
 let $edition := request:get-parameter('edition', '')
 let $uri := request:get-parameter('uri', '')
@@ -68,6 +84,7 @@ let $priorityLabel := switch ($priority)
 
 (: TODO deprecate above categories and priorities fields with Edirom-Online-API 2.0.0 :)
 
+(: taxonomy properties, only filled in taxonomies mode :)
 let $taxonomiesArray := if($mode eq 'taxonomies') 
     then 
         (: return taxonomy array :)
@@ -76,6 +93,7 @@ let $taxonomiesArray := if($mode eq 'taxonomies')
         (: return empty array :)
         array {}
 
+(: source sigla and their singular/plural label :)
 let $sigla := source:getSiglaAsArray($participants)
 let $siglaLabel := switch (count($sigla))
     case 0 return

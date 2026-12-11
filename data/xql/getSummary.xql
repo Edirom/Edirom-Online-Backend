@@ -3,6 +3,17 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns an HTML summary view of a work, source or text document.
+ :
+ : Request parameters:
+ :   - uri: document URI, optionally followed by "#" and an internal ID (ignored)
+ :   - type: "work", "source" or "text"; selects the kind of summary
+ :   - edition: URI of the edition, used to look up the image server and image prefix preferences
+ :
+ : @return an HTML fragment, or the empty sequence for an unknown type
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace edition = "http://www.edirom.de/xquery/edition" at "../xqm/edition.xqm";
@@ -26,10 +37,18 @@ declare option output:omit-xml-declaration "yes";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~ Width in pixels requested for title page images. :)
 declare variable $imageWidth := 400;
 
 (: FUNCTION DECLARATIONS =================================================== :)
 
+(:~
+ : Builds a German possessive phrase from a list of names, e.g. "Mozarts und Bachs".
+ : Names ending in "s" or "z" get an apostrophe, all others an "s".
+ :
+ : @param $names The names (strings)
+ : @return The names in genitive form, joined with " und "
+ :)
 declare function local:generateRespSentence($names) {
     string-join(
         for $name in $names
@@ -42,6 +61,18 @@ declare function local:generateRespSentence($names) {
     )
 };
 
+(:~
+ : Creates the summary view of an MEI source.
+ :
+ : Shows title and siglum, the work and expression it embodies, responsibilities, dating,
+ : repository (single-item sources only), publisher, plate number and the title page image.
+ : The image is only rendered for the "digilib" image server.
+ :
+ : @param $doc The MEI source document
+ : @param $facsBasePath Base path of the image server
+ : @param $server Name of the image server (e.g. "digilib")
+ : @return An HTML div element
+ :)
 declare function local:getSourceSummary($doc, $facsBasePath, $server) {
     let $work := eutil:getDoc($doc//mei:relation[@rel = 'isEmbodimentOf'][1]/substring-before(@target, '#'))
     let $title := $work//mei:work/mei:titleStmt/mei:title[1]/text()
@@ -169,6 +200,17 @@ declare function local:getSourceSummary($doc, $facsBasePath, $server) {
         </div>
 };
 
+(:~
+ : Builds the URL of an image on the image server.
+ :
+ : If the URI points into the database (xmldb:exist), the file name is read from the
+ : referenced edirom_image:image element first.
+ :
+ : @param $basePath Base path of the image server
+ : @param $uri Image path or xmldb URI of an image description
+ : @param $width Requested image width in pixels
+ : @return The image URL including width and fit parameters
+ :)
 declare function local:getImagePath($basePath, $uri, $width) {
     if (starts-with($uri, 'xmldb:exist')) then (
         let $imagePath := eutil:getDoc($uri)/edirom_image:image/@file
@@ -179,6 +221,15 @@ declare function local:getImagePath($basePath, $uri, $width) {
     )
 };
 
+(:~
+ : Formats an MEI date element as human-readable text.
+ :
+ : Uses @reg if present, otherwise combines @startdate, @enddate, @notbefore and @notafter
+ : (e.g. "Not before 1820, until 1825"), and falls back to the element text.
+ :
+ : @param $date The MEI date element
+ : @return The formatted date, or an empty string if none can be derived
+ :)
 declare function local:getDateValue($date) {
     
     if ($date/@reg) then
@@ -215,6 +266,15 @@ declare function local:getDateValue($date) {
         (string(""))
 };
 
+(:~
+ : Formats a TEI date element as human-readable text.
+ :
+ : Uses @when if present, otherwise combines @from, @to, @notBefore and @notAfter,
+ : and falls back to the element text.
+ :
+ : @param $date The TEI date element
+ : @return The formatted date, or an empty string if none can be derived
+ :)
 declare function local:getTeiDateValue($date) {
     
     if ($date/@when) then
@@ -251,6 +311,16 @@ declare function local:getTeiDateValue($date) {
         (string(""))
 };
 
+(:~
+ : Creates the summary view of an MEI work.
+ :
+ : Shows responsibilities, title, identifiers and the list of expressions with the
+ : sources that embody each of them.
+ :
+ : @param $doc The MEI work document
+ : @param $docUri URI of the work document, used to find sources referencing its expressions
+ : @return An HTML div element
+ :)
 declare function local:getWorkSummary($doc, $docUri) {
 
     <div
@@ -317,6 +387,16 @@ declare function local:getWorkSummary($doc, $docUri) {
     </div>
 };
 
+(:~
+ : Creates the summary view of a TEI text.
+ :
+ : Shows title, series, editor, responsibilities, dating, repository, signature, publisher
+ : and title page text.
+ :
+ : @param $doc The TEI document
+ : @param $facsBasePath Base path of the image server (currently unused)
+ : @return An HTML div element
+ :)
 declare function local:getTextSummary($doc, $facsBasePath) {
     (:title resp repository/bibl dating:)
     let $title := $doc//tei:titleStmt/tei:title[1]/text()
@@ -483,6 +563,13 @@ declare function local:getTextSummary($doc, $facsBasePath) {
         </div>
 };
 
+(:~
+ : Returns the image path prefix configured for an edition.
+ :
+ : @param $server Name of the image server (currently unused)
+ : @param $edition URI of the edition
+ : @return The value of the edition preference "image_prefix"
+ :)
 declare function local:getImagePath($server, $edition) {
     (:let $server :=  edition:getPreference('image_server', request:get-parameter('edition', '')) :)
     
@@ -494,6 +581,18 @@ declare function local:getImagePath($server, $edition) {
 };
 
 
+(:~
+ : Wraps a work or source summary together with the image path in a div.
+ : Not called by the query body.
+ :
+ : @param $doc The document to summarize
+ : @param $imagePrefix Base path of the image server
+ : @param $server Name of the image server
+ : @param $imagePath Image path, rendered in a paragraph below the summary
+ : @param $type "work" for a work summary, anything else for a source summary
+ : @param $docUri URI of the document (used for work summaries)
+ : @return An HTML div element
+ :)
 declare function local:getOutput($doc, $imagePrefix, $server, $imagePath, $type, $docUri) {
     let $test := <div>
         <div>{

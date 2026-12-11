@@ -3,6 +3,21 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the facsimile zones of a measure as a JSON array, for display in measure viewers.
+ :
+ : Request parameters:
+ : "id" is the URI of the source document, "measure" is a measure @xml:id or a measure
+ : designation, "movementId" is the @xml:id of the mdiv to look in, and "measureCount"
+ : (default 1) is the number of consecutive measures to include.
+ :
+ : The array contains one object per zone, in this order: the requested measure, the
+ : following measures up to "measureCount", and the corresponding measures of the other
+ : parts (following measures with the same @label, or the same @n if there is no @label).
+ : Each object holds the ids of measure, zone, page and movement, the facsimile path and
+ : size, and the zone coordinates.
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

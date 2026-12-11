@@ -6,6 +6,13 @@ xquery version "3.1";
 (:~
 : Returns the URI of the first found Edition.
 :
+: If the given URI resolves to an Edition, that Edition's URI is returned.
+: Otherwise the URI of the first Edition found in the database is used as fallback.
+:
+: Request parameters:
+: - uri: URI used to look up an Edition (optional)
+:
+: @return The Edition URI as plain text
 : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 :)
 

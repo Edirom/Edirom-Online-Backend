@@ -31,12 +31,32 @@ declare option output:media-type "application/json";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~
+ : The language currently set for the user interface.
+ :)
 declare variable $lang := eutil:getSetLanguage(());
+
+(:~
+ : The requested link target URIs (request parameter "uri", may occur multiple times).
+ :)
 declare variable $uris := request:get-parameter('uri', ());
+
+(:~
+ : The URI of the edition from the optional request parameter "edition".
+ :)
 declare variable $editionUri := edition:getEditionURI(request:get-parameter('edition', ''));
 
 (: FUNCTION DECLARATIONS =================================================== :)
 
+(:~
+ : Resolves a single link target and adds the requested URI to the result.
+ : Any error during resolution is caught and mapped to an "unknown" placeholder entry.
+ :
+ : @param $uri the URI of the link target
+ : @param $editionUri the URI of the edition context, used for preferences
+ : @return the link target details with an additional key "uri", or a placeholder
+ :         of type "unknown" if the target cannot be resolved
+ :)
 declare function local:getLinkTarget($uri as xs:string, $editionUri as xs:string?) as map(*) {
     try {
         map:put(linktarget:details($uri, $lang, $editionUri), 'uri', $uri)

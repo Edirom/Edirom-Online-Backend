@@ -3,6 +3,16 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the movements of an MEI document and their parts as JSON.
+ :
+ : Each mei:mdiv is treated as a movement, and its mei:part elements as the movement's parts.
+ :
+ : @param $uri URI of the MEI document (request parameter)
+ : @return a JSON array of movement objects with the keys "id", "name" and "parts";
+ :         "parts" is an array of objects with the keys "id" and "name"
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

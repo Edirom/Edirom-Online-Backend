@@ -4,6 +4,20 @@ xquery version "3.1";
  : Copyright: For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the HTML for an annotation, either for the AnnotationView or for a tooltip.
+ :
+ : The output contains a meta box (priority, categories, sigla, annotation ID) and a content box
+ : with the localized title and annotation content.
+ :
+ : Request parameters:
+ : - uri: URI of the annotation in the form 'documentUri#annotationId'
+ : - target: 'view' for the full AnnotationView; any other value yields the tooltip variant
+ : - edition: URI of the current Edition
+ :
+ : @return An HTML div with class 'annotView' (view) or 'annotTip' (tooltip)
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace annotation = "http://www.edirom.de/xquery/annotation" at "../xqm/annotation.xqm";
@@ -28,21 +42,27 @@ declare option output:method "xhtml";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~ Width in pixels of the preview images. :)
 declare variable $imageWidth := 600;
 
+(:~ URI of the current Edition, taken from the request parameter 'edition'. :)
 declare variable $edition := request:get-parameter('edition', '');
 
+(:~ Image server type configured in the Edition preferences, e.g. 'digilib'. :)
 declare variable $imageserver := edition:getPreference('image_server', $edition);
 
+(:~ Base URL prefix of the images, configured in the Edition preferences. :)
 declare variable $imageBasePath := edition:getPreference('image_prefix', $edition);
 
+(:~ The current UI language. :)
 declare variable $lang := eutil:getSetLanguage(());
 
 (: FUNCTION DECLARATIONS =================================================== :)
 
 (: TODO: in Modul auslagern :)
 (:~
- :  Gets the zone holding the graphical representation of an element
+ :  Gets the zone holding the graphical representation of an element.
+ :  If the element has no @facs attribute, the element itself is returned.
  :
  :  @param $elem The element for which the graphical representation shall be found
  :  @return The zone element
@@ -58,10 +78,11 @@ declare function local:getZone($elem as element()) as element()? {
 };
 
 (:~
- :  This function gets the label of a given Annotation Priority
+ :  This function gets the label of a given Annotation Priority.
+ :  The priority is referenced by a mei:ptr of type 'priority', in the same or another document.
  :
  :  @param $annot the annot with a priority to look for
- :  @return the label for the Priority, or, if this fails, $uri
+ :  @return the localized label of the priority, or, if it has no name, its ID
  :)
 declare function local:getPriority($annot as node()) {
 
@@ -85,10 +106,11 @@ declare function local:getPriority($annot as node()) {
 };
 
 (:~
- :  This function gets a string representing all Annotation categories
+ :  This function gets the labels of all Annotation categories.
+ :  The categories are referenced by a mei:ptr of type 'categories' (space-separated targets).
  :
  :  @param $annot the annot with categories to look for
- :  @return the string of annotation labels, or, if one of them fails, the respective $uri
+ :  @return the localized category labels, or, for categories without a name, their IDs
  :)
 declare function local:getCategories($annot as node()) {
 
@@ -149,6 +171,17 @@ declare function local:getImageAreaPath($basePath as xs:string, $zone as element
 };
 
 (: for tips :)
+(:~
+ :  This function generates an image path for a specific zone, for use in tooltip previews.
+ :  With digilib, the zone is cropped via URL parameters; otherwise the path of the
+ :  first tile ('0-0-0.jpg') of the image is returned.
+ :
+ :  @param $basePath The base path prefix for the image database
+ :  @param $zone The zone with coordinates on the image
+ :  @param $width The width the image should be loaded with
+ :  @param $height The height the image should be loaded with
+ :  @return A URL pointing to the image as xs:string
+ :)
 declare function local:getImageAreaPathForTips($basePath as xs:string, $zone as element()?, $width as xs:integer, $height as xs:integer) as xs:string {
     let $graphic := $zone/../mei:graphic[@type = 'facsimile']
 
@@ -195,6 +228,14 @@ declare function local:getLowestSquareBase($i as xs:integer, $num as xs:integer)
         ($i)
 };
 
+(:~
+ :  This function creates a localized label for an element shown in a preview.
+ :  Supported are measures ("Bar n"), staves ("staff label, Bar n") and
+ :  zones ("Detail (page n)").
+ :
+ :  @param $elem The element to create the label for
+ :  @return The label as xs:string, or the empty sequence for other element types
+ :)
 declare function local:getItemLabel($elem as element()) {
 
     let $name := local-name($elem)
@@ -217,8 +258,13 @@ declare function local:getItemLabel($elem as element()) {
 };
 
 (:~
- :   This function…
+ :  This function creates the preview items shown in an annotation tooltip.
+ :  Each participant is resolved to its zone and rendered as an image detail with a label.
+ :  The item size depends on the zone proportions: tall zones are placed side by side,
+ :  wide zones are stacked, and mixed sets are arranged in a square grid.
  :
+ :  @param $participants The URIs ('documentUri#id') of the elements referenced by the annotation
+ :  @return A sequence of div elements (class 'previewItem'), one per zone
  :)
 declare function local:calculatePreviewsForTip($participants as xs:string*) {
 
@@ -388,7 +434,7 @@ return
                     for $pUri in tokenize($annot/string(@plist), ' ')
                     let $elem := eutil:getDoc(substring-before($pUri, '#'))/id(substring-after($pUri, '#'))
                     let $zone := local:getZone($elem)
-        				return
+                        return
                         <div class="previewItem">
                             <div class="imgBox">
                                 <img src="{local:getImageAreaPath($imageBasePath, $zone, $imageWidth)}" class="previewImg" onclick="loadLink('{$pUri}')" />
@@ -398,19 +444,19 @@ return
                         </div>
 
                   )
-            	else(
-                	for $pUri in tokenize($annot/string(@plist), ' ')
+                else(
+                    for $pUri in tokenize($annot/string(@plist), ' ')
                     let $elem := eutil:getDoc(substring-before($pUri, '#'))/id(substring-after($pUri, '#'))
                     let $zone := local:getZone($elem)
-                	return
-    				<div class="previewItem">
+                    return
+                    <div class="previewItem">
                             <div class="imgBox">
                                 <img src="{local:getImageAreaPath($imageBasePath, $zone, $imageWidth)}" class="previewImg" onclick="loadLink('{$pUri}')" />
                                 <input type="hidden" class="previewImgData" value="{concat('{width:', number($zone/@lrx) - number($zone/@ulx), ', height:', number($zone/@lry) - number($zone/@uly), '}')}"/>
                             </div>
                             <div class="label">{concat(eutil:getLanguageString('Bar', (), $lang), ' ', $elem/@n)}</div>
                         </div>
-    				)
+                    )
 
                 }
             </div>-->

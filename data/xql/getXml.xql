@@ -3,6 +3,16 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns a document or a single element of it as XML.
+ :
+ : Request parameters:
+ :   - uri: URI of the document
+ :   - internalId: xml:id of an element inside the document
+ :
+ : @return the element with the given xml:id, or the whole document if no such element exists
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

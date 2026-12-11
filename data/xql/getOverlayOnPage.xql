@@ -6,6 +6,15 @@ xquery version "3.1";
 (:~
     Returns an SVG element.
 
+    Looks up the overlay with the given ID, resolves the SVG references in its @plist
+    and returns the matching svg:svg element(s) from the given surface (page),
+    together with the SVG's ID, as a JSON object.
+
+    @param $uri URI of the MEI document (request parameter)
+    @param $pageId ID of the surface (page) containing the SVG (request parameter)
+    @param $overlayId ID of the overlay annotation (request parameter)
+    @return a map with the keys "id" (ID of the SVG) and "svg" (the SVG element)
+
     @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 :)
 
