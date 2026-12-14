@@ -324,7 +324,7 @@ declare function source:measure-reference($measures as element(mei:measure)*, $d
 
     if (empty($measures))
     then ()
-    else if (count($measures) eq 1 and $measures[1]/string(@xml:id) ne '')
+    else if (count($measures) eq 1 and $measures[1]/string(@xml:id) ne '' and count(source:measure-designations($measures[1])) eq 1)
     then $measures[1]/string(@xml:id)
     else source:get-virtual-measure-id($measures[1], $designation)
 };
