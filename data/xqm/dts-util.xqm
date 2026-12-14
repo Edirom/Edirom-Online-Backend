@@ -5,6 +5,9 @@ xquery version "3.1";
 
 (:~
  : This module provides common functions for the Distributed Text Services API.
+ : It handles citation trees (loading, selection, matching), the selection of citable units,
+ : references and ranges, and the construction of URI templates for the collection,
+ : navigation and document endpoints.
  :
  : @author Francesco Maccarini
  :)
@@ -46,6 +49,7 @@ declare variable $dts-util:alwaysPreserveTEIElements as xs:QName* := (
 
 (:~
  : Returns all standard citation trees for the namespace of a document.
+ : The trees are read from the file `data/trees/citationTrees[NAMESPACE].xml` of the application.
  :
  : @param $document The document for which to retrieve the citation trees.
  : @return The citation tree elements defined for the document namespace.
@@ -60,6 +64,7 @@ declare function dts-util:getCitationTrees($document as node()) as element(citeS
 
 (:~
  : Resolves special resource aliases to their backing application resources.
+ : Values that are not an alias are returned unchanged.
  :
  : @param $resource The requested resource identifier
  : @return The resolved resource URI
@@ -80,6 +85,7 @@ declare function dts-util:resolveSpecialResourceAlias(
  : @param $document The source document
  : @param $tree The requested citation tree identifier, if supplied
  : @return The selected citation tree
+ : @error errors:InvalidParametersError if no citation tree with the requested identifier exists for the document
  :)
 declare function dts-util:selectCitationTree(
     $document as node(),
@@ -100,6 +106,7 @@ declare function dts-util:selectCitationTree(
 
 (:~
  : Selects nodes from the document only for those references that are actually covered by the supplied citation structure.
+ : Only structures whose @use is an attribute reference (e.g. "@xml:id") are considered.
  :
  : @param $document The source document
  : @param $ref The reference value to resolve
@@ -141,6 +148,7 @@ declare function dts-util:selectBasedOnCiteStructure(
  : @param $elements The elements to test
  : @param $citationTree The citation tree to check against
  : @return `true()` when the elements are part of the citation tree, otherwise `false()`
+ : @see dts-util:matchesCiteStructure
  :)
 declare function dts-util:isInCitationTree(
     $elements as element()*,
@@ -164,10 +172,12 @@ declare function dts-util:isAlwaysPreservedSelection(
 
 (:~
  : Tests whether elements match a citation structure.
+ : Detached elements, which have no parent, are compared by deep equality.
  :
  : @param $elements The elements to test
  : @param $citeStructure The citation structure definition
  : @return `true()` when the elements match, otherwise `false()`
+ : @see dts-util:getCiteStructureMatches
  :)
 declare function dts-util:matchesCiteStructure(
     $elements as element()*,
@@ -222,6 +232,8 @@ declare function dts-util:isSupportedCiteStructureMatch(
  : @param $subtree The document for a top-level structure, or its matched parent for a nested structure
  : @param $citeStructure The citation structure definition
  : @return Element nodes selected by the citation structure's XPath expression
+ : @error errors:InvalidCitationTreeError if a top-level match is not absolute, a nested match is not relative, or the expression is not supported
+ : @see dts-util:isSupportedCiteStructureMatch
  :)
 declare function dts-util:findCiteStructureMatches(
     $subtree as node(),
@@ -266,6 +278,7 @@ declare function dts-util:findCiteStructureMatches(
  : @param $document The document containing the citation structure matches
  : @param $citeStructure The citation structure to evaluate
  : @return Elements selected by the citation structure in its matched ancestor contexts
+ : @see dts-util:findCiteStructureMatches
  :)
 declare function dts-util:getCiteStructureMatches(
     $document as node(),
@@ -280,6 +293,7 @@ declare function dts-util:getCiteStructureMatches(
 
 (:~
  : Selects a TEI page range between the supplied page breaks.
+ : The document is reduced to the selected pages with an XSLT stylesheet.
  :
  : @param $document The source document
  : @param $startPb The starting page break element
@@ -319,6 +333,17 @@ declare function dts-util:selectTEIPages(
 };
 
 (: Resolves a single citable unit using the same validation as a ref selection. :)
+(:~
+ : Resolves a single citable unit and validates it against the citation tree.
+ : If no structure matches the reference, elements whose local name equals the reference are tried.
+ :
+ : @param $document The source document
+ : @param $ref The reference identifying the citable unit
+ : @param $citationTree The citation tree the unit must belong to
+ : @param $allowAlwaysPreserved Whether elements that are always preserved (e.g. headers) are accepted outside the citation tree
+ : @return The resolved citable unit elements
+ : @error errors:NotFoundError if the unit matches no element, or is not part of the citation tree
+ :)
 declare function dts-util:resolveCitableUnit(
     $document as node(),
     $ref as xs:string,
@@ -345,6 +370,18 @@ declare function dts-util:resolveCitableUnit(
 };
 
 (: Resolves the requested range endpoints once, preserving the exact boundary nodes. :)
+(:~
+ : Resolves the start and end of a range to their boundary nodes.
+ : Both boundaries must be citable units of the citation tree.
+ :
+ : @param $document The source document
+ : @param $start The reference of the range start
+ : @param $end The reference of the range end
+ : @param $citationTree The citation tree the boundaries must belong to
+ : @return A map with the keys "startNode" and "endNode"
+ : @error errors:InvalidParametersError if a boundary is not part of the citation tree
+ : @error errors:NotFoundError if a boundary matches no element in the document
+ :)
 declare function dts-util:getRangeExtremes(
     $document as node(),
     $start as xs:string,
@@ -371,6 +408,17 @@ declare function dts-util:getRangeExtremes(
 };
 
 (: Selects the elements represented by resolved range extremes. :)
+(:~
+ : Selects the elements between and including the resolved range boundaries.
+ : Page breaks may be at different levels; other boundaries must share the same parent.
+ :
+ : @param $startNode The resolved start node
+ : @param $endNode The resolved end node
+ : @param $start The reference of the range start, used in error messages
+ : @param $end The reference of the range end, used in error messages
+ : @return The elements of the range in document order
+ : @error errors:InvalidParametersError if the start does not precede the end, or if non-page-break boundaries have different parents
+ :)
 declare function dts-util:selectRangeNodes(
     $startNode as element(),
     $endNode as element(),
@@ -398,6 +446,16 @@ declare function dts-util:selectRangeNodes(
 };
 
 (: Resolves and selects a ref request, retaining its selected node and boundary. :)
+(:~
+ : Resolves and selects the citable unit of a ref request.
+ : Always preserved elements are accepted as well.
+ :
+ : @param $document The source document
+ : @param $ref The reference identifying the citable unit
+ : @param $citationTree The citation tree the unit must belong to
+ : @return A map with the keys "selectedNodes", "startNode" and "endNode"; "endNode" is always empty
+ : @see dts-util:resolveCitableUnit
+ :)
 declare function dts-util:selectRef(
     $document as node(),
     $ref as xs:string,
@@ -408,6 +466,17 @@ declare function dts-util:selectRef(
 };
 
 (: Resolves and selects a range request, retaining its exact requested extremes. :)
+(:~
+ : Resolves and selects the citable units of a range request.
+ :
+ : @param $document The source document
+ : @param $start The reference of the range start
+ : @param $end The reference of the range end
+ : @param $citationTree The citation tree the boundaries must belong to
+ : @return A map with the keys "selectedNodes", "startNode" and "endNode"
+ : @see dts-util:getRangeExtremes
+ : @see dts-util:selectRangeNodes
+ :)
 declare function dts-util:selectRange(
     $document as node(),
     $start as xs:string,
@@ -547,6 +616,7 @@ declare function dts-util:buildNavigationURI(
  : @param $lang The requested language
  : @param $idPrefix The prefix to add to output identifiers
  : @param $htmlProfile The requested HTML profile
+ : @param $unwrap Whether the DTS wrapper should be removed from the XML response
  : @return The document endpoint URI template
  :)
 declare function dts-util:buildDocumentURI(

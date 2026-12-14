@@ -29,6 +29,18 @@ declare namespace util="http://exist-db.org/xquery/util";
 
 (: FUNCTION DECLARATIONS =================================================== :)
 
+(:~
+ : Returns a localized label for a classification element of an Annotation
+ :
+ : For a mei:category the label is delegated to the taxonomy module. For a mei:term (legacy
+ : classification via mei:ptr) it is looked up with eutil:getLocalizedName, using the request
+ : parameter 'lang'. For any other element its local name is returned as fallback.
+ :
+ : @param $node A mei:category, mei:term or any other element
+ : @return The localized label, or the element's local name as fallback
+ : @see taxonomy:get-label-localized-as-string
+ : @see eutil:getLocalizedName
+ :)
 declare function annotation:get-category-label-localized($node) {
 
     let $lang := request:get-parameter('lang', '')

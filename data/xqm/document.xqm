@@ -5,7 +5,8 @@ xquery version "3.1";
 
 (:~
  : This module provides document functions
- : and serves as a proxy to document type specific functions
+ : and serves as a proxy to document type specific functions.
+ : Labels are delegated to the work, source and TEI text modules, depending on the document type.
  :
  : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
  :)
@@ -31,7 +32,9 @@ declare namespace tei="http://www.tei-c.org/ns/1.0";
  : Returns a comma separated list of document labels
  :
  : @param $docs The URIs of the documents to process
- : @return The labels
+ : @param $edition The edition used to determine the label language
+ : @return The labels, separated by ", "
+ : @see doc:getDocumentLabel
  :)
 declare function doc:getDocumentsLabels($docs as xs:string*, $edition as xs:string) as xs:string {
 
@@ -42,10 +45,12 @@ declare function doc:getDocumentsLabels($docs as xs:string*, $edition as xs:stri
 };
 
 (:~
- : Returns an array of document labels
+ : Returns a sequence of document labels
  :
  : @param $docs The URIs of the documents to process
- : @return The labels
+ : @param $edition The edition used to determine the label language
+ : @return One label per document, in the order of the input
+ : @see doc:getDocumentLabel
  :)
 declare function doc:getDocumentsLabelsAsArray($docs as xs:string*, $edition as xs:string) as xs:string* {
 
@@ -56,10 +61,13 @@ declare function doc:getDocumentsLabelsAsArray($docs as xs:string*, $edition as 
 };
 
 (:~
- : Returns a document's label
+ : Returns a document's label.
+ : The document is checked for being a work, a source or a TEI text, in this order,
+ : and the label function of the first matching module is used.
  :
- : @param $doc The URIs of the document to process
- : @return The label
+ : @param $doc The URI of the document to process
+ : @param $edition The edition used to determine the label language
+ : @return The label, or an empty string if the document is of none of the supported types
  :)
 declare function doc:getDocumentLabel($doc as xs:string, $edition as xs:string) as xs:string {
 

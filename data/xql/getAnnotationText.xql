@@ -6,6 +6,11 @@ xquery version "3.1";
 (:~
     Returns the HTML for the textual content of a specific annotation for an AnnotationView.
 
+    Request parameters:
+    - uri: URI of the annotation in the form 'documentUri#annotationId'
+    - edition: URI of the current Edition
+
+    @return An HTML div (class 'annotView') with the localized annotation title and its content
     @author <a href="mailto:kepper@edirom.de">Johannes Kepper</a>
 :)
 
@@ -29,6 +34,7 @@ declare option output:media-type "text/html";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~ The current UI language. :)
 declare variable $lang := eutil:getSetLanguage(());
 
 (: QUERY BODY ============================================================== :)

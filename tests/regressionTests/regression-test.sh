@@ -128,7 +128,13 @@ normalize_file() {
 
 # Main function to check the endpoints against the expected results.
 # This assumes your container is available at `$TEST_BASE`.
+# All endpoints are checked even if some of them differ; differing endpoints
+# are printed with their diff and the function exits non-zero once at the end.
 check() {
+  local total=${#ENDPOINTS[@]}
+  local matched=0
+  local -a FAILED_ENDPOINTS=()
+
   for i in "${ENDPOINTS[@]}"
   do
       REF_FILE=$(compute_filename_from_endpoint "$i")
@@ -136,13 +142,40 @@ check() {
       # create array of temp files for later removal by `cleanup_temp_files`
       TEMP_FILES=("$TEST_FILE")
       echo "testing $i"
-      curl -LsS --fail "$TEST_BASE$i" -o "$TEST_FILE"
+      # a failing request must not abort the whole run under `bash -e`
+      # stderr is redirected to stdout to keep error messages next to their endpoint
+      if ! curl -LsS --fail "$TEST_BASE$i" -o "$TEST_FILE" 2>&1; then
+        echo "FAILED (request error): $i"
+        FAILED_ENDPOINTS+=("$i")
+        cleanup_temp_files
+        TEMP_FILES=()
+        continue
+      fi
       # replace host and port number with xxxx to avoid false positives
       normalize_file "$TEST_FILE"
-      diff "$REF_FILE" "$TEST_FILE"
+      # a differing response must not abort the whole run under `bash -e`
+      # stderr is redirected to stdout to keep error messages next to their endpoint
+      if diff "$REF_FILE" "$TEST_FILE" 2>&1; then
+        matched=$((matched + 1))
+      else
+        echo "FAILED (differs from expected result): $i"
+        FAILED_ENDPOINTS+=("$i")
+      fi
       cleanup_temp_files
       TEMP_FILES=()
   done
+
+  echo ""
+  echo "$matched/$total matched"
+
+  if ((${#FAILED_ENDPOINTS[@]})); then
+    echo "Differing endpoints:"
+    for i in "${FAILED_ENDPOINTS[@]}"
+    do
+        echo "  $i"
+    done
+    exit 1
+  fi
 }
 
 # Helper function to update the expected results in the `expected-results` directory

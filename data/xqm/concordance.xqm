@@ -4,7 +4,10 @@ xquery version "3.1";
  :)
 
 (:~
- : This module provides library functions for Concordances
+ : This module provides library functions for Concordances.
+ : It covers the groups and connections of a concordance, the filtering of concordances,
+ : groups and connections by @xml:lang, and the shared IDs of language variants of a
+ : connection (@sameAs).
  :)
 module namespace concordance = "http://www.edirom.de/xquery/concordance";
 

@@ -6,6 +6,11 @@ xquery version "3.1";
 (:~
     Returns a JSON representation of a zone.
 
+    Request parameters:
+    "uri" is the URI of the source document, "zoneId" is the @xml:id of the zone.
+    The result is a JSON object with the keys "zoneId", "pageId" (the @xml:id of the surface
+    containing the zone) and the zone coordinates "ulx", "uly", "lrx" and "lry".
+
     @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 :)
 

@@ -3,6 +3,18 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the help text as an HTML fragment in the current UI language.
+ :
+ : The language-specific TEI help document is passed through a chain of XSLT transformations:
+ : language replacement, TEI body to HTML, removal of head elements, and prefixing of element IDs.
+ :
+ : Request parameters:
+ : - idPrefix: prefix added to all IDs in the resulting HTML, to avoid ID clashes between windows
+ :
+ : @return The transformed help content as XHTML
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";
@@ -28,10 +40,12 @@ let $idPrefix := request:get-parameter('idPrefix', '')
 
 let $base := replace(system:get-module-load-path(), 'embedded-eXist-server', '') (:TODO:)
 
+(: Load the help document for the current language :)
 let $uri := concat('xmldb:exist:///db/apps/Edirom-Online-Backend/help/help_', $lang, '.xml')
 let $doc := eutil:getDoc($uri)
 let $contextPath := request:get-scheme()|| "://" || request:get-server-name() || ":" || request:get-server-port() || request:get-context-path()
 
+(: Step 1: replace language placeholders :)
 let $xsl := eutil:getDoc($eutil:xsltBase || '/edirom_langReplacement.xsl')
 let $doc := 
     transform:transform($doc, $xsl,
@@ -41,6 +55,7 @@ let $doc :=
         </parameters>
     )
 
+(: Step 2: convert the TEI body to HTML :)
 let $xsl := eutil:getDoc($eutil:xsltBase || '/tei/profiles/edirom-body/teiBody2HTML.xsl')
 let $doc :=
     transform:transform($doc, $xsl,
@@ -60,6 +75,7 @@ let $doc :=
         <parameters></parameters>
     )
 
+(: Step 4: prefix all IDs and return the result :)
 return
     transform:transform($doc, eutil:getDoc($eutil:xsltBase || '/edirom_idPrefix.xsl'),
         <parameters>

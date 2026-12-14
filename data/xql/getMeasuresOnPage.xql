@@ -6,6 +6,13 @@ xquery version "3.1";
 (:~
     Returns a JSON sequence with all measures on a specific page.
 
+    The measures are located through the zones of type "measure" on the page's surface,
+    which are referenced by the measures' @facs attribute.
+
+    Request parameters:
+      - uri: URI of the MEI source document
+      - pageId: xml:id of the surface (page)
+
     @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 :)
 
@@ -32,9 +39,13 @@ declare option output:media-type "application/json";
 (:~
     Finds all measures on a page.
 
+    For each measure zone, the measures referencing it are returned together with the zone
+    coordinates. For measures containing a multiRest, the name is extended to a range
+    such as "5–8".
+
     @param $mei The sourcefile
     @param $surface The surface to look at
-    @returns A list of json objects with measure information
+    @return A list of json objects with measure information
 :)
 declare function local:getMeasures($mei as node(), $surface as node()) as map(*)* {
     
@@ -67,6 +78,12 @@ declare function local:getMeasures($mei as node(), $surface as node()) as map(*)
             }
 };
 
+(:~
+ : Describes the rest content of a measure.
+ :
+ : @param $measure The mei:measure element
+ : @return "1" for a measure rest (mRest), the number of measures for a multiRest, otherwise "0"
+ :)
 declare function local:getMRest($measure) {
     
     if ($measure//mei:mRest) then

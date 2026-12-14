@@ -4,7 +4,20 @@ xquery version "3.1";
  :)
 
 (:~
- : Returns a JSON representation of all Concordances of a Work.
+ : Returns the concordances of a work as JSON.
+ :
+ : A concordance consists of optional groups, each with connections, and optional top-level
+ : connections. Labels are localized using the language set for the session. Concordances,
+ : groups and connections with an @xml:lang other than the requested language are left out.
+ : The ID of a connection with a @sameAs is the ID of the connection it references, so that
+ : all language variants of a connection share one ID.
+ :
+ : Request parameters:
+ :   - id: URI of the MEI document
+ :   - workId: xml:id of the work
+ :   - lang: language code (optional, defaults to the language set for the session)
+ :
+ : @return a JSON array of objects with the keys "id", "name", "groups" and "connections"
  :)
 
 (: IMPORTS ================================================================= :)
@@ -24,6 +37,7 @@ declare option output:media-type "application/json";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~ Language code used for localized names. :)
 declare variable $lang := eutil:getSetLanguage(());
 
 (: QUERY BODY ============================================================== :)
