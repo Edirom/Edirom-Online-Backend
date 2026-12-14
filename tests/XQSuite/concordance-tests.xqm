@@ -128,7 +128,7 @@ declare
     (: there is no result for a concordance without edirom:connections :)
     %test:assertEmpty
     function cct:test-getConnections-without-connections() as map(*)? {
-        concordance:getConnections(cct:element("conc-de"), "de")
+        concordance:getConnections(cct:element("conc-groups"), "de")
 };
 
 (: concordance:getSingleConnections ======================================== :)

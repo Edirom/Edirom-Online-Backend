@@ -36,6 +36,9 @@
                                 <name xml:lang="de">Deutsch</name>
                             </names>
                             <connections>
+                                <names>
+                                    <name xml:lang="de">Seite</name>
+                                </names>
                                 <connection xml:id="p1" name="Seite 1" plist="abcd"/>
                                 <connection xml:id="p2" name="Seite 2" plist="efgh"/>
                             </connections>
@@ -45,6 +48,9 @@
                                 <name xml:lang="en">English</name>
                             </names>
                             <connections>
+                                <names>
+                                    <name xml:lang="en">Page</name>
+                                </names>
                                 <connection sameAs="#p1" name="Page 1" plist="ABCD"/>
                                 <connection xml:id="p2-en" sameAs="#p2" name="Page 2" plist="EFGH"/>
                             </connections>
@@ -73,11 +79,23 @@
                     <names>
                         <name xml:lang="de">Nur deutsch</name>
                     </names>
+                    <connections>
+                        <names>
+                            <name xml:lang="de">Seite</name>
+                        </names>
+                        <connection xml:id="only-de" name="only German" plist="mnop"/>
+                    </connections>
                 </concordance>
                 <concordance xml:id="conc-en" xml:lang="en">
                     <names>
                         <name xml:lang="en">English only</name>
                     </names>
+                    <connections>
+                        <names>
+                            <name xml:lang="en">Page</name>
+                        </names>
+                        <connection xml:id="only-en" name="only English" plist="MNOP"/>
+                    </connections>
                 </concordance>
                 <concordance xml:id="conc-connections">
                     <names>
@@ -85,6 +103,10 @@
                         <name xml:lang="en">Without groups</name>
                     </names>
                     <connections>
+                        <names>
+                            <name xml:lang="de">Seite</name>
+                            <name xml:lang="en">Page</name>
+                        </names>
                         <connection xml:id="d1" name="direct" plist="ijkl"/>
                     </connections>
                 </concordance>
