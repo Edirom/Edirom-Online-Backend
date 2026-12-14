@@ -18,6 +18,7 @@ import module namespace ann="http://www.edirom.de/xquery/xqsuite/annotation-test
 import module namespace st="http://www.edirom.de/xquery/xqsuite/source-tests" at "source-tests.xqm";
 import module namespace ttt="http://www.edirom.de/xquery/xqsuite/teitext-tests" at "teitext-tests.xqm";
 import module namespace lt="http://www.edirom.de/xquery/xqsuite/linktarget-tests" at "linktarget-tests.xqm";
+import module namespace cct="http://www.edirom.de/xquery/xqsuite/concordance-tests" at "concordance-tests.xqm";
 
 (: the test:suite() function will run all the test-annotated functions in the module whose namespace URI you provide :)
 test:suite((
@@ -30,5 +31,6 @@ test:suite((
     util:list-functions("http://www.edirom.de/xquery/xqsuite/annotation-tests"),
     util:list-functions("http://www.edirom.de/xquery/xqsuite/source-tests"),
     util:list-functions("http://www.edirom.de/xquery/xqsuite/teitext-tests"),
-    util:list-functions("http://www.edirom.de/xquery/xqsuite/linktarget-tests")
+    util:list-functions("http://www.edirom.de/xquery/xqsuite/linktarget-tests"),
+    util:list-functions("http://www.edirom.de/xquery/xqsuite/concordance-tests")
 ))
