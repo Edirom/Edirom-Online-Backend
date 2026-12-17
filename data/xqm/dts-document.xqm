@@ -5,6 +5,10 @@ xquery version "3.1";
 
  (:~
  : This module implements the document endpoint for the Distributed Text Services API.
+ : It selects a citable unit or range from an MEI, TEI or X3D document, wraps the selection
+ : in a dts:wrapper element together with the context it needs, and returns it as XML, HTML
+ : or JSON (MEI only). The module contains no REST annotations; the endpoint function
+ : dts-document:document is meant to be called by a route handler.
  :
  : @author Francesco Maccarini
  :)
@@ -86,6 +90,7 @@ declare variable $dts-document:htmlProfiles as map(xs:string, element(param)*) :
  :
  : @param $htmlProfile The requested HTML profile name
  : @return The parameters associated with the requested profile
+ : @error errors:InvalidParametersError if the profile is empty or not supported
  :)
 declare function dts-document:htmlProfileParameters(
     $htmlProfile as xs:string?
@@ -121,10 +126,15 @@ declare function dts-document:htmlLanguage(
 
 (:~
  : Wraps the selected nodes in place while preserving any required surrounding or referenced content.
+ : Besides the selection, the always preserved elements (headers), elements referenced through
+ : the followed reference attributes, measures referencing selected zones, and preceding
+ : sibling elements such as scoreDef are kept.
  :
  : @param $selection The selected elements to wrap
  : @param $document The source document containing the selection
  : @return The wrapped document fragment with the selected content kept in its original location and any required context preserved outside the wrapper
+ : @see dts-document:referenceClosure
+ : @see dts-document:copySelection
  :)
 declare function dts-document:wrapSelection(
     $selection as element()*,
@@ -164,6 +174,7 @@ declare function dts-document:matchesNode(
 
 (:~
  : Collects sibling elements that must be preserved because they precede the kept nodes.
+ : Only the MEI elements listed in $dts-document:preserveIfPrecedingSiblingsMEIElements are collected.
  :
  : @param $keptNodes The nodes that remain in the wrapped result
  : @return The preceding sibling nodes that need to be preserved
@@ -180,6 +191,7 @@ declare function dts-document:preserveIfPrecedingSiblingNodes(
  : @param $document The source document
  : @param $nodes The initial nodes to expand
  : @return The closure of the supplied nodes and their referenced targets
+ : @see dts-document:localReferenceIds
  :)
 declare function dts-document:referenceClosure(
     $document as node(),
@@ -197,6 +209,7 @@ declare function dts-document:referenceClosure(
 
 (:~
  : Extracts local reference identifiers from the supplied nodes and their attributes.
+ : Only the attributes listed in $dts-document:followReferenceAttributes are inspected.
  :
  : @param $nodes The nodes from which to collect references
  : @return The distinct local reference ids found in the selected attributes
@@ -212,6 +225,7 @@ declare function dts-document:localReferenceIds(
 
 (:~
  : Extracts local reference identifiers from a sequence of attributes.
+ : Each whitespace-separated token starting with "#" and containing a valid identifier is returned without the "#".
  :
  : @param $attributes The attributes to inspect for fragment references
  : @return The distinct local reference ids found in those attributes
@@ -229,12 +243,15 @@ declare function dts-document:localReferenceIdsFromAttributes(
 
 (:~
  : Copies a selection tree while retaining the required nodes and wrapping selected children.
+ : Nodes to be copied in full are returned as they are, kept nodes are recreated shallowly
+ : with their attributes, and all other elements are dropped.
  :
  : @param $node The current node in the source tree
  : @param $selection The selected elements to copy
  : @param $fullCopyNodes Nodes that should be reproduced in full
  : @param $keptNodes Nodes that should be retained as context
  : @return The copied node tree for the selection
+ : @see dts-document:copySelectedChildren
  :)
 declare function dts-document:copySelection(
     $node as node(),
@@ -260,6 +277,8 @@ declare function dts-document:copySelection(
 
 (:~
  : Copies the children of a node and wraps the first selected child with a DTS wrapper.
+ : The wrapper contains the whole selection; the other selected children are omitted
+ : to avoid duplicates.
  :
  : @param $node The parent element whose children are being processed
  : @param $selection The selected elements to expose
@@ -320,6 +339,8 @@ declare function dts-document:getMeasuresReferencingSelectedZones(
  : @param $end The optional end reference of a range
  : @param $citationTree The citation tree used to validate the selection
  : @return The wrapped selection ready for output
+ : @see dts-document:selectElementOrRange
+ : @see dts-document:wrapSelection
  :)
 declare function dts-document:selectAndWrap(
     $document as node(),
@@ -343,6 +364,9 @@ declare function dts-document:selectAndWrap(
  : @param $end The optional end reference of a range
  : @param $citationTree The citation tree used to validate the selection
  : @return The selected nodes or page content
+ : @see dts-util:selectRef
+ : @see dts-util:selectRange
+ : @see dts-util:selectTEIPages
  :)
 declare function dts-document:selectElementOrRange(
     $document as node(),
@@ -374,6 +398,7 @@ declare function dts-document:selectElementOrRange(
 
 (:~
  : Checks whether the supplied media type can be used with the document namespace.
+ : An empty media type is always compatible.
  :
  : @param $mediaType The requested media type
  : @param $namespace The document namespace identifier
@@ -403,6 +428,8 @@ declare function dts-document:isMediaTypeCompatible(
 
 (:~
  : Checks whether a resource is a citation file within an installed application.
+ : Only plain paths of the form `xmldb:exist:///db/apps/.../CITATION.cff` are accepted;
+ : queries, fragments and relative path segments are rejected.
  :
  : @param $resource The resource identifier to check
  : @return `true()` for an application-level CITATION.cff resource
@@ -424,6 +451,9 @@ declare function dts-document:isCitationResource(
  :
  : @param $resource The citation file resource identifier
  : @return The citation file contents
+ : @error errors:UnsupportedDocumentFormatError if the resource is not an application-level CITATION.cff file
+ : @error errors:NotFoundError if the citation file does not exist
+ : @see dts-document:isCitationResource
  :)
 declare function dts-document:citation(
     $resource as xs:string?
@@ -438,12 +468,18 @@ declare function dts-document:citation(
 
 (:~
  : Transforms a TEI document fragment into HTML using the configured XSLT pipeline.
+ : The pipeline removes the DTS wrapper, replaces language-dependent terms, converts TEI to HTML
+ : (with the stylesheet from the xml-stylesheet instruction if present) and adds the ID prefix.
+ : The HTML profile determines additional stylesheet parameters.
  :
  : @param $xml The TEI source document fragment
  : @param $resource The resource identifier used for the transformation context
  : @param $xslInstruction An optional stylesheet processing instruction
- : @param $htmlParameters The HTML rendering parameters
+ : @param $htmlParameters The HTML rendering parameters, e.g. "lang", "idPrefix" and "htmlProfile"
  : @return The transformed HTML fragment
+ : @error errors:InvalidParametersError if the HTML profile is not supported
+ : @see dts-document:htmlProfileParameters
+ : @see dts-document:htmlLanguage
  :)
 declare function dts-document:transformTEIToHTML(
     $xml as node(),
@@ -517,11 +553,13 @@ declare function dts-document:transformTEIToHTML(
 
 (:~
  : Converts a document header to HTML for display in the application.
+ : The DTS wrapper is removed first; MEI and TEI headers use their own stylesheets.
  :
  : @param $xml The header XML to transform
  : @param $namespace The document namespace identifier
  : @param $htmlParameters The HTML rendering parameters
  : @return The transformed HTML header fragment
+ : @error errors:UnsupportedDocumentFormatError if the namespace is neither MEI nor TEI
  :)
 declare function dts-document:transformHeaderToHTML(
     $xml as node(),
@@ -558,6 +596,8 @@ declare function dts-document:transformHeaderToHTML(
 
 (:~
  : Converts an XML element into a map representation for JSON-style output.
+ : Attributes become string entries, direct non-blank text becomes the entry "text",
+ : and child elements are grouped by name into arrays of maps.
  :
  : @param $element The XML element to convert
  : @return A map representation of the supplied element
@@ -609,10 +649,14 @@ declare function local:to-map(
 
 (:~
  : Selects the root-level citation tree elements from the supplied XML document.
+ : These are the elements matched by the first top-level citation structure, from the
+ : first to the last match, including the siblings in between.
  :
  : @param $xml The source document
  : @param $citationTree The citation tree to evaluate
  : @return The selected citation-tree root elements
+ : @error errors:InvalidParametersError if the first and last match do not share a parent or are in the wrong order
+ : @see dts-util:findCiteStructureMatches
  :)
 declare function dts-document:selectCitationTreeRootElements(
     $xml as node(),
@@ -648,6 +692,9 @@ declare function dts-document:selectCitationTreeRootElements(
  : @param $xml The source document
  : @param $citationTree The citation tree used to determine the wrapping
  : @return The document, wrapped if necessary
+ : @error errors:InvalidParametersError if the citation tree matches no elements in the document
+ : @see dts-document:selectCitationTreeRootElements
+ : @see dts-document:wrapSelection
  :)
 declare function dts-document:enforceWrapping(
     $xml as node(),
@@ -669,6 +716,7 @@ declare function dts-document:enforceWrapping(
  :
  : @param $xml The MEI element
  : @return A map representation of the wrapped subtree
+ : @see local:to-map
  :)
 declare function dts-document:wrappedMEIToMap(
     $xml as node()
@@ -681,7 +729,7 @@ declare function dts-document:wrappedMEIToMap(
 (:~
  : Prepares MEI content for JSON output by adding any required attributes and
  : expanding configured reference attributes into elements containing copies
- : of their referenced targets.
+ : of their referenced targets. The work is done by the stylesheet edirom_processMEIForJSONOutput.xsl.
  :
  : @param $xml The source MEI document
  : @param $addMeasuresToZones Whether measure information should be attached to zones in the output
@@ -711,14 +759,25 @@ declare function dts-document:processForJSON(
 (:~
  : Returns the requested document representation for the supplied selection and output format.
  :
+ : The parameters are validated first. A "text/plain" request returns a citation file. Otherwise
+ : the resource is loaded, the missing xml:id attributes are generated (except for X3D), and the
+ : selection is made and wrapped. The output is then produced according to the media type:
+ : X3D as XML, XML (optionally unwrapped), HTML for TEI documents or for the header profile, or
+ : JSON for MEI documents.
+ :
  : @param $resource The resource identifier to load
  : @param $ref An optional reference to select a single unit
  : @param $start The optional start reference of a range
  : @param $end The optional end reference of a range
  : @param $tree The optional citation tree identifier to use
  : @param $mediaType The requested output media type
- : @param $htmlParameters HTML rendering parameters for the response
+ : @param $htmlParameters HTML rendering parameters for the response, e.g. "lang", "idPrefix" and "htmlProfile"
+ : @param $xmlParameters XML output parameters; the key "unwrap" set to true removes the DTS wrapper
  : @return The document content in the requested representation
+ : @error errors:InvalidParametersError if ref is combined with start or end, only one of start and end is given, or a text/plain request uses selection parameters
+ : @error errors:NotFoundError if the resource or the citation file is not found
+ : @error errors:UnsupportedMediaTypeError if the media type is incompatible with the document format or not supported
+ : @error errors:UnsupportedDocumentFormatError if the document format is not supported
  :)
 declare function dts-document:document(
     $resource as xs:string?,

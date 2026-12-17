@@ -6,6 +6,10 @@ xquery version "3.1";
 (:~
 : Returns a JSON representation of an Edition.
 :
+: Request parameters:
+: - id: URI of the Edition
+:
+: @return The Edition details as JSON
 : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 :)
 

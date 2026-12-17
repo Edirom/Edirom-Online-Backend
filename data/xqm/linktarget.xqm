@@ -4,7 +4,9 @@ xquery version "3.1";
  :)
 
 (:~
- : This module provides library functions for Link Targets
+ : This module provides library functions for Link Targets.
+ : It determines the type of a linked document, its window title and the views
+ : (e.g. source, text or header view) that can be opened for it.
  :)
 module namespace linktarget = "http://www.edirom.de/xquery/linktarget";
 
@@ -26,7 +28,9 @@ declare namespace tei = "http://www.tei-c.org/ns/1.0";
 (: FUNCTION DECLARATIONS =================================================== :)
 
 (:~
- : Returns a view for an edirom object
+ : Returns a view for an edirom object.
+ : The view is only returned if the document supports it. Some views get a label,
+ : and some are flagged as default view.
  :
  : @param $type The type of the view, e.g. "mei_sourceView"
  : @param $docUri The URI of the document the view is for
@@ -123,7 +127,9 @@ declare function linktarget:getView($type as xs:string, $docUri as xs:string, $d
 };
 
 (:~
- : Returns the views for an edirom object
+ : Returns the views for an edirom object.
+ : The metadata view ("desc_headerView") is only included if the edition preference
+ : "display_metadata_view" is set to "true".
  :
  : @param $type The type of the document, e.g. "source"
  : @param $docUri The URI of the document
@@ -131,6 +137,7 @@ declare function linktarget:getView($type as xs:string, $docUri as xs:string, $d
  : @param $lang The language for the labels of the views
  : @param $editionUri The URI of the current edition
  : @return a map object for each view the document supports, see linktarget:getView
+ : @see linktarget:getView
  :)
 declare function linktarget:getViews($type as xs:string, $docUri as xs:string, $doc as document-node()?, $lang as xs:string, $editionUri as xs:string?) as map(*)* {
     
@@ -164,7 +171,9 @@ declare function linktarget:getViews($type as xs:string, $docUri as xs:string, $
 };
 
 (:~
- : Returns the window title for an edirom-object
+ : Returns the window title for an edirom-object.
+ : The title is derived from the document according to its type; if none is found,
+ : the placeholder "[No title found!]" is returned.
  :
  : @param $doc The document of the edirom-object
  : @param $type The type of the document, e.g. "source"
@@ -235,12 +244,17 @@ declare function linktarget:getWindowTitle($doc as document-node()?, $type as xs
 };
 
 (:~
- : Returns a map object with details about a link target: its type, window title and available views
+ : Returns a map object with details about a link target: its type, window title and available views.
+ : The document type is detected from the loaded document (work, recording, source, text, html, x3d or unknown).
+ : If the internal ID does not resolve to an element, it is tried as a virtual measure ID.
  :
  : @param $uri The URI of the target, optionally with an internal ID (#...) and ?term= / ?path= parameters
  : @param $lang The language for localized titles and labels
  : @param $editionUri The URI or ID of the current edition, for edition-specific preferences
  : @return a map object with the keys "type", "title", "doc", "views", "internalId", "term", "path" and "internalIdType"
+ : @see linktarget:getWindowTitle
+ : @see linktarget:getViews
+ : @see source:resolve-virtual-measure-id
  :)
 declare function linktarget:details($uri as xs:string, $lang as xs:string, $editionUri as xs:string?) as map(*) {
 

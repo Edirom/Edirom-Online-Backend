@@ -6,6 +6,13 @@ xquery version "3.1";
 (:~
     Returns the HTML for a specific annotation for an AnnotationView.
 
+    The request parameter "uri" is the URI of the annotation, in the form "document#xml:id".
+    The optional parameter "edition" identifies the edition context for preferences.
+    The result is a JSON object with "success" and "participants", an array with one entry
+    per preview. Participants in music sources are grouped into previews of adjacent measures
+    or staves on the same page and carry the image parameters for the facsimile detail.
+    Participants in texts carry the text of the referenced passage.
+
     @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
     @author <a href="mailto:bohl@edirom.de">Benjamin W. Bohl</a>
 :)
@@ -30,10 +37,30 @@ declare option output:media-type "application/json";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
+(:~
+ : The language currently set for the user interface.
+ :)
 declare variable $lang := eutil:getSetLanguage(());
+
+(:~
+ : The URI of the edition from the request parameter "edition" (empty if not given).
+ :)
 declare variable $edition := request:get-parameter('edition', '');
+
+(:~
+ : The image server type configured in the edition preferences ("image_server"),
+ : e.g. "openseadragon"; any other value is treated as a digilib server.
+ :)
 declare variable $imageserver := edition:getPreference('image_server', $edition);
+
+(:~
+ : The URI of the annotation as "document#xml:id" (request parameter "uri").
+ :)
 declare variable $uri := request:get-parameter('uri', '');
+
+(:~
+ : The base path of the image server, from the edition preference "image_prefix".
+ :)
 declare variable $imageBasePath := edition:getPreference('image_prefix', $edition);
 
 (: FUNCTION DECLARATIONS =================================================== :)
@@ -71,6 +98,15 @@ declare function local:getParticipants($annot as element()) as map(*)* {
             else ()
 };
 
+(:~
+ : Returns the details of annotation participants that point into a text document.
+ : Each participant yields one map with the type "text", the text label and the passage content.
+ :
+ : @param $participants the participant URIs ("document#id") pointing to $doc
+ : @param $doc the URI of the text document
+ :
+ : @return one map per participant
+ :)
 declare function local:getTextParticipants($participants as xs:string*, $doc as xs:string) as map(*)* {
 
     for $participant in $participants
@@ -93,6 +129,16 @@ declare function local:getTextParticipants($participants as xs:string*, $doc as 
         }
 };
 
+(:~
+ : Gets the text content of a referenced element in a text document.
+ : If the element itself has no content, the content of the nearest preceding sibling
+ : with content is used.
+ :
+ : @param $doc the URI of the text document
+ : @param $id the @xml:id of the referenced element
+ :
+ : @return the text content
+ :)
 declare function local:getTextNoteContent($doc as xs:string, $id as xs:string) as xs:string {
     let $elem := eutil:getDoc($doc)/id($id)
     let $content := data($elem)
@@ -104,6 +150,13 @@ declare function local:getTextNoteContent($doc as xs:string, $id as xs:string) a
             (local:getTextNotePrecedingContent($elem))
 };
 
+(:~
+ : Recursively walks the preceding siblings of an element until one has text content.
+ :
+ : @param $elem the element without content
+ :
+ : @return the text content of the nearest preceding sibling that has any
+ :)
 declare function local:getTextNotePrecedingContent($elem as element()) as xs:string {
     let $preceding := $elem/preceding-sibling::*[1]
     let $content := data($preceding)
@@ -214,6 +267,15 @@ declare function local:getSourceParticipants($participants as xs:string*, $doc a
             }
 };
 
+(:~
+ : Builds the link target for a preview in a music source.
+ : A zone links to its own @xml:id. A group of several elements links to the first element
+ : in document order, extended by a "tstamp2" range covering the remaining elements as measures.
+ :
+ : @param $elems the elements of one preview
+ :
+ : @return the link target (an @xml:id, optionally with a tstamp2 query), or the empty sequence
+ :)
 declare function local:getSourceLinkTarget($elems as node()*) as xs:string? {
     if (local-name($elems[1]) eq 'zone')
     then
@@ -296,6 +358,14 @@ declare function local:isSamePreview($elem1 as element()?, $zone1 as element()?,
         and local:compareZones($zone1, $zone2)
 };
 
+(:~
+ : Checks whether two zones are on the same page and overlap or touch each other.
+ :
+ : @param $zone1 the first zone
+ : @param $zone2 the second zone
+ :
+ : @return true if both zones share the same surface and their rectangles intersect
+ :)
 declare function local:compareZones($zone1 as element(), $zone2 as element()) as xs:boolean {
 
     (: node identity, not deep-equal: two zones are on one page iff they hang off the very same
@@ -314,6 +384,13 @@ declare function local:compareZones($zone1 as element(), $zone2 as element()) as
         $samePage and $overlapping
 };
 
+(:~
+ : Resolves a participant URI to the element it points to.
+ :
+ : @param $uri a participant URI of the form "document#xml:id"
+ :
+ : @return the referenced element, or the empty sequence if it cannot be found
+ :)
 declare function local:getElement($uri as xs:string) as element()? {
     let $doc := substring-before($uri, '#')
     let $id := substring-after($uri, '#')
@@ -342,11 +419,22 @@ declare function local:getZone($elem as element()) as element()? {
 
 (:~
  : Returns type of a zone
+ :
+ : @param $zones the zones of a preview; only the first one is considered
+ :
+ : @return the @type of the first zone
  :)
 declare function local:getType($zones as element()*) as xs:string? {
     $zones[1]/data(@type) (: TODO: besser machen (sagt Daniel) :)
 };
 
+(:~
+ : Computes the smallest rectangle that encloses all given zones.
+ :
+ : @param $zones the zones to enclose
+ :
+ : @return a new mei:zone with the minimal ulx/uly and the maximal lrx/lry
+ :)
 declare function local:getBoundingZone($zones as element()*) as element() {
     <mei:zone
         ulx="{min($zones/@ulx)}"
@@ -357,8 +445,16 @@ declare function local:getBoundingZone($zones as element()*) as element() {
 
 (: TODO: in Modul auslagern :)
 (:~
-
-:)
+ : Builds the image server path for a facsimile graphic.
+ : An absolute target (starting with "http") is returned unchanged. Otherwise the target is
+ : appended to the base path: for the "openseadragon" image server "/" is replaced by "!",
+ : for any other server (digilib) a trailing "?" is added so that parameters can follow.
+ :
+ : @param $basePath the base path of the image server
+ : @param $graphic the mei:graphic element of the facsimile
+ :
+ : @return the image path or URL
+ :)
 declare function local:getImageAreaPath($basePath as xs:string, $graphic as element()?) as xs:string {
 
     let $imagePath := string($graphic/@target)
@@ -408,6 +504,16 @@ declare function local:getImageAreaParams($zone as element()?, $imgWidth as xs:d
         concat('&amp;amp;wx=', $wx, '&amp;amp;wy=', $wy, '&amp;amp;ww=', $ww, '&amp;amp;wh=', $wh, '&amp;amp;mo=fit')
 };
 
+(:~
+ : Builds the display label for the elements of a preview, e.g. "Bar 5", "Bars 5-8" or
+ : "Detail (p. 3)". Elements are grouped by type, and the labels are localized with
+ : eutil:getLanguageString. For staves the label also contains the staff abbreviation, and
+ : a measure with a multi-rest is labelled with the full range it spans.
+ :
+ : @param $elems the elements of one preview (measures, staves or zones)
+ :
+ : @return the labels of all element types, joined by a space
+ :)
 declare function local:getItemLabel($elems as element()*) as xs:string {
     let $language := edition:getLanguage($edition)
 

@@ -46,15 +46,15 @@ authors:
     orcid: https://orcid.org/0009-0003-9952-7899
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.23061489
+    value: 10.5281/zenodo.25322325
     description: Edirom Online Backend
 repository-code: https://github.com/Edirom/Edirom-Online-Backend
-commit: d3af65d6b74fb748953e7a0ade1e63e6e9d31e28
+commit: badd6beb277777b904a0f7758e5a04f2ebff9e5b
 abstract: >-
   Edirom-Online Backend is the backend for the Edirom 
   Online which is used for the presentation and
   analysis of critical musical editions in a digital format,
   particularly in the fields of musicology and philology.
 license: GPL-3.0
-version: v1.5.0
-date-released: 2026-09-30
+version: v1.6.0
+date-released: 2026-12-17

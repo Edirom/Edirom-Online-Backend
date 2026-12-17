@@ -4,7 +4,10 @@ xquery version "3.1";
  :)
 
 (:~
- : This module provides library utility functions
+ : This module provides library utility functions.
+ : It covers document loading from internal eXist-db paths, namespace detection,
+ : localized names, titles and language strings, preferences, language negotiation,
+ : sorting helpers and the generation of missing xml:id attributes.
  :
  :)
 
@@ -31,6 +34,10 @@ declare namespace xmldb="http://exist-db.org/xquery/xmldb";
 (:
     Determine the application root collection from the current module load path.
 :)
+(:~
+ : The database path of the application root collection, derived from the module load path
+ : by stripping the xmldb: prefix and the trailing "/data/xqm".
+ :)
 declare variable $eutil:app-root as xs:string :=
     let $rawPath := replace(system:get-module-load-path(), '/null/', '//')
     let $modulePath :=
@@ -47,13 +54,34 @@ declare variable $eutil:app-root as xs:string :=
     return
         substring-before($modulePath, "/data/xqm")
 ;
+(:~
+ : Error raised when a language code is not supported by any language file.
+ :)
 declare variable $eutil:INVALID_LANGUAGE_CODE := QName("http://www.edirom.de/xquery/eutil", "InvalidLanguageCodeError");
+(:~
+ : Error raised when a document URI does not point to an allowed internal database location.
+ :)
 declare variable $eutil:INVALID_DOCUMENT_URI := QName("http://www.edirom.de/xquery/eutil", "InvalidDocumentUriError");
+(:~
+ : The location of the default preferences file.
+ :)
 declare variable $eutil:default-prefs-location as xs:string := $eutil:app-root || '/data/prefs/edirom-prefs.xml';
+(:~
+ : The collection containing the XSLT stylesheets.
+ :)
 declare variable $eutil:xsltBase as xs:string := $eutil:app-root || '/data/xslt';
+(:~
+ : The language codes supported by the language files in the locale collection.
+ :)
 declare variable $eutil:supported-languages :=
     (: Extract supported languages from the provided langFiles :)
     collection($eutil:app-root || '/data/locale')//langFile/data(lang);
+(:~
+ : Function returning the language file document for a language code.
+ : If no language is passed, the language is determined by eutil:getSetLanguage.
+ :
+ : @see eutil:getSetLanguage
+ :)
 declare variable $eutil:langDoc :=
     function($lang as xs:string?) as document-node()? {
         collection($eutil:app-root || '/data/locale')//langFile/lang[.=eutil:getSetLanguage($lang)]/root()
@@ -66,7 +94,7 @@ declare variable $eutil:langDoc :=
  : Returns the namespace (standardized prefix)
  :
  : @param $node The node to be processed
- : @return The namespace (prefix)
+ : @return The namespace prefix: "mei", "tei", "edirom", or "unknown" for any other namespace
  :)
 declare function eutil:getNamespace($node as node()) as xs:string {
 
@@ -84,10 +112,11 @@ declare function eutil:getNamespace($node as node()) as xs:string {
 
 
 (:~
- : Returns a localized string
+ : Returns a localized string, using the current application language
  :
  : @param $node The node to be processed
  : @return The localized output string
+ : @see eutil:getSetLanguage
  :)
 declare function eutil:getLocalizedName($node as element()) as xs:string {
 
@@ -97,7 +126,10 @@ declare function eutil:getLocalizedName($node as element()) as xs:string {
 
 
 (:~
- : Returns a localized string for a provided language
+ : Returns a localized string for a provided language.
+ : Depending on the node, the name is taken from child mei:title, mei:name or mei:label,
+ : from edirom:names or edirom:labels, or built from the position of an mei:annot.
+ : For any other node, the normalized string value is returned.
  :
  : @param $node The node to be processed
  : @param $lang The language for the localized output
@@ -167,11 +199,12 @@ declare function eutil:getLocalizedName($node as element(), $lang as xs:string) 
 
 
 (:~
- : Returns a localized string
+ : Returns a localized title, using the "no_title" language string as default
  :
  : @param $node The node to be processed
  : @param $lang Optional parameter for lang selection
  : @return The string (normalized space)
+ : @see eutil:getLocalizedTitle#3
  :)
 declare function eutil:getLocalizedTitle($node as node(), $lang as xs:string?) as xs:string {
 
@@ -180,10 +213,13 @@ declare function eutil:getLocalizedTitle($node as node(), $lang as xs:string?) a
 };
 
 (:~
- : Returns a localized string
+ : Returns a localized title for an MEI or TEI node.
+ : The title in the requested language is preferred; otherwise the first title is used.
+ : If no title is found, or the node is neither MEI nor TEI, the default is returned.
  :
  : @param $node The node to be processed
  : @param $lang Optional parameter for lang selection
+ : @param $default The string to return if no title is found
  : @return The string (normalized space)
  :)
 declare function eutil:getLocalizedTitle($node as node(), $lang as xs:string?, $default as xs:string) as xs:string {
@@ -215,10 +251,13 @@ declare function eutil:getLocalizedTitle($node as node(), $lang as xs:string?, $
 };
 
 (:~
- : Returns a document from internal eXist-db paths only
+ : Returns a document from internal eXist-db paths only.
+ : A warning is logged and the empty sequence returned if the URI is empty or the document is unavailable.
  :
  : @param $uri The URI of the document to process
- : @return The document
+ : @return The document, or the empty sequence
+ : @error eutil:InvalidDocumentUriError if the URI does not point to an allowed location under /db
+ : @see eutil:isInternalDbUri
  :)
 declare function eutil:getDoc($uri as xs:string?) as document-node()? {
     let $normalizedUri := normalize-space($uri)
@@ -235,10 +274,11 @@ declare function eutil:getDoc($uri as xs:string?) as document-node()? {
 };
 
 (:~
- : Returns whether a URI points to an internal eXist-db collection under `/db`
+ : Returns whether a URI points to an internal eXist-db collection under `/db`.
+ : Paths below `/db/system` are excluded.
  :
  : @param $uri The URI to validate
- : @return `true()` if the URI points to `/db`, otherwise `false()`
+ : @return `true()` if the URI points to `/db` outside of `/db/system`, otherwise `false()`
  :)
 declare %private function eutil:isInternalDbUri($uri as xs:string) as xs:boolean {
     (
@@ -268,6 +308,7 @@ declare %private function eutil:isInternalDbUri($uri as xs:string) as xs:boolean
  : @param $node      a node from the referencing document (provides the base URI / root)
  : @param $reference a single, space-free reference token, with or without a leading '#'
  : @return the element(s) the reference's id resolves to (empty if unresolvable)
+ : @see eutil:getDoc
  :)
 declare function eutil:get-referenced-element($node as node(), $reference as xs:string) as element()* {
     let $reference := normalize-space($reference)
@@ -286,17 +327,23 @@ declare function eutil:get-referenced-element($node as node(), $reference as xs:
 
 (:~
  : Finds the first measure in a movement.
+ :
+ : @param $mei The MEI document or node to resolve the ID in
+ : @param $movementId The @xml:id of the movement (mdiv)
+ : @return The first mei:measure in the movement, or the empty sequence if there is none
  :)
 declare function eutil:getFirstMeasureInMovement($mei as node(), $movementId as xs:string) as element(mei:measure)? {
     ($mei/id($movementId)//mei:measure)[1]
 };
 
 (:~
- : Returns a part's label (translated if available)
+ : Returns a part's label (translated if available), using the current application language
  :
  : @author Dennis Ried
- : @param $partID The xml:id of the Part's node() to process
+ : @param $measureOrPerfRes The measure or perfRes node to process
+ : @param $type The type of the node: "measure" or any other value for a perfRes
  : @return The label (translated if available)
+ : @see eutil:getPartLabel#3
  :)
 declare function eutil:getPartLabel($measureOrPerfRes as node(), $type as xs:string) as xs:string {
 
@@ -304,6 +351,16 @@ declare function eutil:getPartLabel($measureOrPerfRes as node(), $type as xs:str
 
 };
 
+(:~
+ : Returns a part's label (translated if available) in the given language.
+ : The label of the referenced performance resource is translated through the language
+ : key "perfMedium.perfRes.[label]". Numbering suffixes of the label, such as ".1" or ".II", are appended in uppercase.
+ :
+ : @param $measureOrPerfRes The measure or perfRes node to process
+ : @param $type The type of the node: "measure" or any other value for a perfRes
+ : @param $lang The language code (e.g. "de" or "en")
+ : @return The label (translated if available)
+ :)
 declare function eutil:getPartLabel($measureOrPerfRes as node(), $type as xs:string, $lang as xs:string?) as xs:string {
 
     let $part := $measureOrPerfRes/ancestor::mei:part
@@ -336,11 +393,12 @@ declare function eutil:getPartLabel($measureOrPerfRes as node(), $type as xs:str
 };
 
 (:~
- : Returns a language specific string
+ : Returns a language specific string, using the current application language
  :
  : @param $key The key to search for
  : @param $values The values to replace the placeholders with (from the language string)
  : @return The looked up language string from a language file
+ : @see eutil:getSetLanguage
  :)
 declare function eutil:getLanguageString($key as xs:string, $values as xs:string*) as xs:string? {
 
@@ -355,7 +413,7 @@ declare function eutil:getLanguageString($key as xs:string, $values as xs:string
  : @param $key The key to search for
  : @param $values The values to replace the placeholders with (from the language string)
  : @param $lang The language code (e.g. "de" or "en")
- : @return The looked up language string from a language file
+ : @return The looked up language string from a language file; an error is logged if the key is missing
  :)
 declare function eutil:getLanguageString($key as xs:string, $values as xs:string*, $lang as xs:string) as xs:string? {
 
@@ -377,7 +435,7 @@ declare function eutil:getLanguageString($key as xs:string, $values as xs:string
  : @param $key The key to search for
  : @param $values The values to replace the placeholders with (from the language string) 
  : @param $lang The language code (e.g. "de" or "en")
- : @return The looked up language string from a language file
+ : @return The looked up language string from a language file; an error is logged if the key is missing
  :)
 declare function eutil:getLanguageString($langFileURI as xs:string, $key as xs:string, $values as xs:string*, $lang as xs:string) as xs:string? {
 
@@ -399,11 +457,12 @@ declare function eutil:getLanguageString($langFileURI as xs:string, $key as xs:s
 };
 
 (:~
- : Returns a value from the preferences for a given key
+ : Returns a value from the preferences for a given key.
+ : The edition's preferences take precedence over the default preferences.
  :
  : @param $key The key to look up
  : @param $preferencesURI The URI of the preferences file of the current edition
- : @return The preference value
+ : @return The preference value; a message is logged if the key is not in the default preferences either
  :)
 declare function eutil:getPreference($key as xs:string, $preferencesURI as xs:string?) as xs:string? {
 
@@ -439,6 +498,7 @@ declare function eutil:getPreference($key as xs:string, $preferencesURI as xs:st
  :
  : @param $lang The language code (e.g. "de" or "en")
  : @return The language key
+ : @error eutil:InvalidLanguageCodeError if the provided language code is not supported
  :)
 declare function eutil:getSetLanguage($lang as xs:string?) as xs:string? {
 
@@ -478,7 +538,7 @@ declare function eutil:getSetLanguage($lang as xs:string?) as xs:string? {
  : eXist variables `$exist:prefix` and `$exist:controller`
  : (see https://exist-db.org/exist/apps/doc/urlrewrite)
  :
- : @return a relative path on the server
+ : @return a relative path on the server; if there is no request object, a message is logged and the empty sequence is returned
  :)
 declare function eutil:get-app-base-url() as xs:string? {
 
@@ -495,6 +555,7 @@ declare function eutil:get-app-base-url() as xs:string? {
  : @author  Dennis Ried
  : @see     http://www.xqueryfunctions.com/xq/functx_sort-as-numeric.html 
  : @param   $seq the sequence to sort 
+ : @return  the items ordered by their leading number, then by the remaining suffix
  :)
 declare function eutil:sort-as-numeric-alpha($seq as item()* )  as item()* {
 
@@ -509,6 +570,7 @@ declare function eutil:sort-as-numeric-alpha($seq as item()* )  as item()* {
 
 (:~
  : Computes a sort key for numeric-alpha values or nodes (e.g. 1, 1a, 1b, 2)
+ : The key is padded with leading zeros so that it sorts correctly as a string.
  :
  : @see     http://www.xqueryfunctions.com/xq/functx_compute-sort-key.html
  : @param   $key the key to compute the sort key for
@@ -565,7 +627,8 @@ declare function eutil:iso3166-1-to-iso639($iso3166-1 as xs:string) as xs:string
  : the HTTP-request Accept-Language header
  :
  : @author Benjamin W. Bohl
- : @return xs:string ISO 639 language code
+ : @return xs:string ISO 639 language code, or the empty sequence if the request has no Accept-Language header
+ : @see eutil:iso3166-1-to-iso639
  :)
 declare function eutil:request-lang-preferred-iso639() as xs:string? {
 
@@ -630,10 +693,12 @@ declare function eutil:joinAndNormalize($strings as xs:string*, $separator as xs
 };
 
 (:~
- : Returns a copy of a document with xml:id attributes added to elements missing one
+ : Returns a copy of a document with xml:id attributes added to elements missing one.
+ : The generated ids are created with generate-id().
  :
  : @param $doc The document to be processed
  : @return The copied document with xml:id attributes
+ : @see eutil:add-xml-id-to-node
  :)
 declare function eutil:add-xml-ids(
     $doc as document-node()

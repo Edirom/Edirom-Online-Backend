@@ -3,6 +3,18 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the music of a single movement (mdiv) of an MEI document as a new MEI document.
+ :
+ : The selected mdiv is the one with the given ID, or the first mdiv if no ID is given.
+ : It is prepared for rendering with edirom_prepareAnnotsForRendering.xsl and wrapped
+ : in an MEI (version 4.0.0) skeleton together with the original MEI header.
+ :
+ : @param $uri URI of the MEI document (request parameter)
+ : @param $movementId optional ID of the mdiv to extract (request parameter)
+ : @return an mei element containing the header, an empty facsimile and the prepared mdiv
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

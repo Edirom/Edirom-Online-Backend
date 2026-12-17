@@ -8,6 +8,19 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+ (:~
+ : Returns an HTML audio player page for the recordings of a document, based on Amplitude.js.
+ :
+ : Builds a playlist from all mei:recording elements, using the linked mei:source for the
+ : track title and the document's artist, album and cover for the metadata.
+ :
+ : Request parameters:
+ :   - uri: document URI, optionally followed by "#" and an internal ID (ignored)
+ :
+ : @return an HTML page with the player and playlist
+ : @deprecated Use getAudio.xql with the edirom-audio-player web component instead
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

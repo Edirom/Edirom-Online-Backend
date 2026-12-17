@@ -6,6 +6,13 @@ xquery version "3.1";
 (:~
 : Returns the ID of the first work of an Edition if the given ID is not valid.
 :
+: If the edition document at the given URI contains a work with the given ID, that ID
+: is returned unchanged. Otherwise the ID is determined by work:findWorkID().
+:
+: @param $uri URI of the edition document (request parameter)
+: @param $workId ID of the work to validate (request parameter)
+: @return the valid work ID as plain text
+:
 : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 :)
 

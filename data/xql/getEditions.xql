@@ -6,6 +6,9 @@ xquery version "3.1";
 (:~
 : Returns a JSON representation of all Editions.
 :
+: This query takes no request parameters.
+:
+: @return The Editions found in the database, serialized as JSON
 : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 :)
 

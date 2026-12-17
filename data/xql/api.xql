@@ -3,6 +3,13 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Entry point of the Edirom DTS (Distributed Text Services) API.
+ : Routes incoming requests with roaster according to the OpenAPI definition in data/api/api.json
+ : and dispatches them to the handler functions declared here (entry point, collection,
+ : navigation and document endpoints). Errors are returned as API error responses.
+ :)
+
 (: NAMESPACE DECLARATIONS ================================================== :)
 
 declare namespace api="http://www.edirom.de/api";
@@ -25,12 +32,20 @@ import module namespace dts-navigation="http://www.edirom.de/api/dts-navigation"
 
 (:~
  : list of definition files to use
+ : These are the OpenAPI definition files, relative to the application root, that roaster
+ : uses to map requests to handler functions.
  :)
 declare variable $api:definitions := ("data/api/api.json");
 
 
 (:~
  : DTS-oriented route handlers
+ :
+ : Handler for the API entry point. Returns the DTS EntryPoint document with the URIs of the
+ : collection, navigation and document endpoints, derived from the current request URL.
+ :
+ : @param $request the roaster request map
+ : @return a json:value element describing the DTS EntryPoint
  :)
 declare function api:entryPoint ($request as map(*)) {
     let $base-url := substring-before(request:get-url(), "/api")
@@ -46,12 +61,27 @@ declare function api:entryPoint ($request as map(*)) {
         </json:value>
 };
 
+(:~
+ : Handler for the collection endpoint. Currently a placeholder that only returns a message.
+ :
+ : @param $request the roaster request map
+ : @return a map with a placeholder message
+ :)
 declare function api:collection ($request as map(*)) {
     map {
         "message": "This is a collection endpoint."
      }
 };
 
+(:~
+ : Handler for the DTS navigation endpoint.
+ : Reads the parameters "resource" (required) and "ref", "start", "end", "down", "tree" and
+ : "lang" (optional) from the request and delegates to dts-navigation:navigation.
+ :
+ : @param $request the roaster request map; parameters are read from $request?parameters
+ : @return a 200 response of media type application/ld+json containing the navigation, or an
+ :         error response if the navigation cannot be built
+ :)
 declare function api:navigation ($request as map(*)) {
     let $resource := xs:string($request?parameters?resource)
     let $mediaType := "application/ld+json"
@@ -73,6 +103,17 @@ declare function api:navigation ($request as map(*)) {
         }
 };
 
+(:~
+ : Handler for the DTS document endpoint.
+ : Reads "resource", "tree" and "mediaType" from the request, plus the optional "ref", "start",
+ : "end", "lang", "idPrefix", "htmlProfile" and "unwrap" parameters, and delegates to
+ : dts-document:document. The response carries a Link header pointing to the collection
+ : endpoint of the resource.
+ :
+ : @param $request the roaster request map; parameters are read from $request?parameters
+ : @return a 200 response with the document in the requested media type, or an error response
+ :         if the document cannot be built
+ :)
 declare function api:document ($request as map(*)) {
     let $base-url := substring-before(request:get-url(), "/api")
     let $resource := xs:string($request?parameters?resource)
@@ -115,6 +156,9 @@ declare function api:document ($request as map(*)) {
  : This function "knows" all modules and their functions
  : that are imported here 
  : You can leave it as it is, but it has to be here
+ :
+ : @param $name the QName of the handler function as given in the API definition
+ : @return the function item with arity 1 for that name; used by roaster to resolve handlers
  :)
 declare function api:lookup ($name as xs:string) {
     function-lookup(xs:QName($name), 1)

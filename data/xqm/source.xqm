@@ -4,7 +4,9 @@ xquery version "3.1";
  :)
 
 (:~
- : This module provides library functions for Sources
+ : This module provides library functions for Sources.
+ : It covers source detection, labels and sigla, and the handling of measure
+ : designations including virtual measure IDs.
  :
  : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
  : @author <a href="mailto:bohl@edirom.de">Benjamin W. Bohl</a>
@@ -55,7 +57,9 @@ declare function source:isSource($uri as xs:string) as xs:boolean {
  : Returns a comma separated list of source labels
  :
  : @param $sources The URIs of the Sources' documents to process
+ : @param $edition The edition used to determine the label language
  : @return The labels
+ : @see source:getLabel
  :)
 declare function source:getLabels($sources as xs:string*, $edition as xs:string) as xs:string {
 
@@ -66,9 +70,12 @@ declare function source:getLabels($sources as xs:string*, $edition as xs:string)
 };
 
 (:~
- : Returns a source's label
+ : Returns a source's label.
+ : The title is looked up in the source description, falling back to the MEI file title
+ : and finally to "unknown title". Titles are filtered by the language of the edition.
  :
- : @param $source The URIs of the Source's document to process
+ : @param $source The URI of the Source's document to process
+ : @param $edition The edition used to determine the label language
  : @return The label
  :)
 declare function source:getLabel($source as xs:string, $edition as xs:string) as xs:string {
@@ -105,6 +112,7 @@ declare function source:getLabel($source as xs:string, $edition as xs:string) as
  :
  : @param $sources The URIs of the Sources' documents to process
  : @return The sigla
+ : @see source:getSiglum
  :)
 declare function source:getSigla($sources as xs:string*) as xs:string {
 
@@ -119,6 +127,7 @@ declare function source:getSigla($sources as xs:string*) as xs:string {
  :
  : @param $sources The URIs of the Sources' documents to process
  : @return The sigla
+ : @see source:getSiglum
  :)
 declare function source:getSiglaAsArray($sources as xs:string*) as xs:string* {
 
@@ -129,10 +138,10 @@ declare function source:getSiglaAsArray($sources as xs:string*) as xs:string* {
 };
 
 (:~
- : Returns a source's siglum
+ : Returns a source's siglum, taken from the first MEI element with @type "siglum"
  :
  : @param $source The URIs of the Source's document to process
- : @return The siglum
+ : @return The siglum with normalized whitespace, or the empty sequence if none is found
  :)
 declare function source:getSiglum($source as xs:string) as xs:string? {
 
@@ -169,6 +178,7 @@ declare function source:label-or-n($element as element()?) as xs:string? {
  :
  : @param $surface The surface element, may be empty
  : @return The surface title, or the empty sequence if neither attribute is present
+ : @see source:label-or-n
  :)
 declare function source:getSurfaceTitle($surface as element()?) as xs:string? {
     source:label-or-n($surface)
@@ -176,6 +186,10 @@ declare function source:getSurfaceTitle($surface as element()?) as xs:string? {
 
 (:~
  : Extracts zone IDs from a measure's facsimile references.
+ : The leading '#' of each token in @facs is removed.
+ :
+ : @param $measure The measure whose @facs attribute is read, may be empty
+ : @return The zone IDs, or the empty sequence if the measure has no @facs value
  :)
 declare function source:getZoneIdsFromMeasure($measure as element(mei:measure)?) as xs:string* {
     let $zoneReferences := normalize-space(string($measure/@facs))
@@ -193,6 +207,10 @@ declare function source:getZoneIdsFromMeasure($measure as element(mei:measure)?)
 
 (:~
  : Finds the surface containing a zone.
+ :
+ : @param $mei The MEI document or node to resolve the ID in
+ : @param $zoneId The @xml:id of the zone
+ : @return The parent surface of the zone, or the empty sequence if there is none
  :)
 declare function source:getSurfaceForZone($mei as node(), $zoneId as xs:string) as element(mei:surface)? {
     $mei/id($zoneId)/parent::mei:surface
@@ -211,6 +229,7 @@ declare function source:getSurfaceForZone($mei as node(), $zoneId as xs:string) 
  :
  : @param $measure The measure to build the ID for
  : @return The virtual measure ID
+ : @see source:resolve-virtual-measure-id
  :)
 declare function source:get-virtual-measure-id($measure as element(mei:measure)) as xs:string {
 

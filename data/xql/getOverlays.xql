@@ -3,6 +3,15 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the overlays defined in an MEI document as JSON.
+ :
+ : An overlay is an mei:annot element with @type="overlay".
+ :
+ : @param $uri URI of the MEI document (request parameter)
+ : @return a JSON array of objects with the keys "id" (the annot's xml:id) and "name" (its title)
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";
