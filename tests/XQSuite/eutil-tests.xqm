@@ -40,6 +40,9 @@ declare
         "en")       %test:assertEquals("English title")
     %test:args("<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><p>Text</p></annot>",
         "en")       %test:assertEquals("Deutscher Titel")
+    (: mei:annot with an empty head in the requested language: the first non-empty head is used :)
+    %test:args("<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><head xml:lang='en'></head><p>Text</p></annot>",
+        "en")       %test:assertEquals("Deutscher Titel")
     (: mei:annot with title: title is used, as before :)
     %test:args("<annot xmlns='http://www.music-encoding.org/ns/mei'><title xml:lang='en'>Title</title><head xml:lang='en'>Head</head></annot>",
         "en")       %test:assertEquals("Title")

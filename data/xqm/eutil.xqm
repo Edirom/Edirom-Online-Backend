@@ -234,9 +234,10 @@ declare function eutil:getLocalizedTitle($node as node(), $lang as xs:string?, $
             (eutil:joinAndNormalize($node/mei:title[@xml:lang = $lang]/mei:titlePart, '. '))
         else if ($lang != '' and $lang = $node/mei:title[not(mei:titlePart)]/@xml:lang) then
             (eutil:joinAndNormalize($node/mei:title[@xml:lang = $lang]))
-        (: mei:annot with child mei:head instead of mei:title (valid MEI 5) :)
+        (: mei:annot with child mei:head instead of mei:title (valid MEI 5);
+           if the head in the requested language is empty, the first non-empty head is used :)
         else if ($node/self::mei:annot and not($node/mei:title) and $node/mei:head) then
-            (eutil:joinAndNormalize(($node/mei:head[@xml:lang = $lang], $node/mei:head)[1]))
+            (eutil:joinAndNormalize((($node/mei:head[@xml:lang = $lang], $node/mei:head)[normalize-space()])[1]))
         else
             (eutil:joinAndNormalize(($node//mei:title)[1]))
     
