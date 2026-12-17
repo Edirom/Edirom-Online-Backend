@@ -49,7 +49,7 @@ identifiers:
     value: 10.5281/zenodo.25322325
     description: Edirom Online Backend
 repository-code: https://github.com/Edirom/Edirom-Online-Backend
-commit: d3af65d6b74fb748953e7a0ade1e63e6e9d31e28
+commit: badd6beb277777b904a0f7758e5a04f2ebff9e5b
 abstract: >-
   Edirom-Online Backend is the backend for the Edirom 
   Online which is used for the presentation and
