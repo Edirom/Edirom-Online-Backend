@@ -128,6 +128,7 @@ declare function eutil:getLocalizedName($node as element()) as xs:string {
 (:~
  : Returns a localized string for a provided language.
  : Depending on the node, the name is taken from child mei:title, mei:name or mei:label,
+ : from child mei:head of an mei:annot (valid MEI 5, as <title> + <p> is not allowed in <annot>),
  : from edirom:names or edirom:labels, or built from the position of an mei:annot.
  : For any other node, the normalized string value is returned.
  :
@@ -139,15 +140,16 @@ declare function eutil:getLocalizedName($node as element(), $lang as xs:string) 
 
     (: identify the context for further processing:)
     let $case := ( 'child::mei:title'[$node/mei:title], 'child::mei:name'[$node/mei:name], 
-                   'child::mei:label'[$node/mei:label], 'child::edirom:names'[$node/edirom:names],
+                   'child::mei:label'[$node/mei:label], 'child::mei:head'[$node[self::mei:annot]/mei:head],
+                   'child::edirom:names'[$node/edirom:names],
                    'child::edirom:labels'[$node/edirom:labels],
                    'self::mei:annot'[$node[self::mei:annot]], 'other' )[1]
-        
+
 
     let $name :=
 
-        (: if current node has child mei:title or mei:name or mei:label :)
-        if ($case eq 'child::mei:title' or $case eq 'child::mei:name' or $case eq 'child::mei:label') then (
+        (: if current node has child mei:title or mei:name or mei:label, or is an mei:annot with child mei:head :)
+        if ($case eq 'child::mei:title' or $case eq 'child::mei:name' or $case eq 'child::mei:label' or $case eq 'child::mei:head') then (
 
             let $childNodes := $node/mei:*[local-name() = substring-after($case, 'mei:')]
 
@@ -215,6 +217,7 @@ declare function eutil:getLocalizedTitle($node as node(), $lang as xs:string?) a
 (:~
  : Returns a localized title for an MEI or TEI node.
  : The title in the requested language is preferred; otherwise the first title is used.
+ : For an mei:annot without mei:title, its mei:head is used (valid MEI 5).
  : If no title is found, or the node is neither MEI nor TEI, the default is returned.
  :
  : @param $node The node to be processed
@@ -231,6 +234,9 @@ declare function eutil:getLocalizedTitle($node as node(), $lang as xs:string?, $
             (eutil:joinAndNormalize($node/mei:title[@xml:lang = $lang]/mei:titlePart, '. '))
         else if ($lang != '' and $lang = $node/mei:title[not(mei:titlePart)]/@xml:lang) then
             (eutil:joinAndNormalize($node/mei:title[@xml:lang = $lang]))
+        (: mei:annot with child mei:head instead of mei:title (valid MEI 5) :)
+        else if ($node/self::mei:annot and not($node/mei:title) and $node/mei:head) then
+            (eutil:joinAndNormalize(($node/mei:head[@xml:lang = $lang], $node/mei:head)[1]))
         else
             (eutil:joinAndNormalize(($node//mei:title)[1]))
     
