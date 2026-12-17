@@ -29,6 +29,7 @@
         <entry key="edition_path" value="/db/apps/contents"/>
         <entry key="start_documents_uri" value=""/>
         <entry key="gotomenu_display" value="partwise"/>
+        <entry key="display_metadata_view" value="true"/>
     </entries>
     <!-- <web-components>
         <web-component key="edirom_keycloak_handler">
@@ -36,7 +37,7 @@
             <option key="realm" value="realmName" />
             <option key="client_id" value="resource-name" />
             <option key="script"
-                value="resources/web-components/edirom-keycloak-handler/keycloak-handler.js" />
+                value="resources/js/edirom-keycloak-handler/keycloak-handler.js" />
         </web-component>
     </web-components> -->
 </prefs>

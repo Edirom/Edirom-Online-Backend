@@ -5,6 +5,10 @@ xquery version "3.1";
 
  (:~
  : This module implements the document endpoint for the Distributed Text Services API.
+ : It selects a citable unit or range from an MEI, TEI or X3D document, wraps the selection
+ : in a dts:wrapper element together with the context it needs, and returns it as XML, HTML
+ : or JSON (MEI only). The module contains no REST annotations; the endpoint function
+ : dts-document:document is meant to be called by a route handler.
  :
  : @author Francesco Maccarini
  :)
@@ -12,8 +16,10 @@ module namespace dts-document = "http://www.edirom.de/api/dts-document";
 
 (: IMPORTS ================================================================= :)
 
+import module namespace edition = "http://www.edirom.de/xquery/edition" at "edition.xqm";
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "eutil.xqm";
 import module namespace errors = "http://www.edirom.de/xquery/errors" at "errors.xqm";
+import module namespace dts-util = "http://www.edirom.de/api/dts-util" at "dts-util.xqm";
 
 (: NAMESPACE DECLARATIONS ================================================== :)
 
@@ -24,22 +30,10 @@ declare namespace system = "http://exist-db.org/xquery/system";
 declare namespace transform = "http://exist-db.org/xquery/transform";
 declare namespace xhtml = "http://www.w3.org/1999/xhtml";
 declare namespace request = "http://exist-db.org/xquery/request";
+declare namespace util = "http://exist-db.org/xquery/util";
 
 (: VARIABLE DECLARATIONS ================================================== :)
 
-(:~
- : Lists MEI elements that must always be preserved for every endpoint request.
- :)
-declare variable $dts-document:alwaysPreserveMEIElements as xs:QName* := (
-    QName("http://www.music-encoding.org/ns/mei", "meiHead")
-);
-
-(:~
- : Lists TEI elements that must always be preserved for every endpoint request.
- :)
-declare variable $dts-document:alwaysPreserveTEIElements as xs:QName* := (
-    QName("http://www.tei-c.org/ns/1.0", "teiHeader")
-);
 
 (:~
  : Lists MEI elements that are preserved when they precede a selected sibling structure.
@@ -69,16 +63,6 @@ declare variable $dts-document:followReferenceAttributes as xs:QName* := (
 );
 
 (:~
- : Maps special resource aliases to internal application resources.
- :)
-declare variable $dts-document:specialResourcesAliases as map(xs:string, xs:string) := map {
-    "help_en": "xmldb:exist:///db/apps/Edirom-Online-Backend/help/help_en.xml",
-    "help_de": "xmldb:exist:///db/apps/Edirom-Online-Backend/help/help_de.xml"
-}; (: TODO: this is a temporary solution.
-    There should be a collection also.
-    Make them available to collection and navigation endopoints. :)
-
-(:~
  : Denotes the default HTML profile used when no profile is requested.
  :)
 declare variable $dts-document:defaultHTMLProfile as xs:string := "edirom-text";
@@ -106,6 +90,7 @@ declare variable $dts-document:htmlProfiles as map(xs:string, element(param)*) :
  :
  : @param $htmlProfile The requested HTML profile name
  : @return The parameters associated with the requested profile
+ : @error errors:InvalidParametersError if the profile is empty or not supported
  :)
 declare function dts-document:htmlProfileParameters(
     $htmlProfile as xs:string?
@@ -120,17 +105,42 @@ declare function dts-document:htmlProfileParameters(
 };
 
 (:~
+ : Returns the language to render HTML in: an explicitly requested 'lang' wins, otherwise the
+ : configured application language is used.
+ :
+ : Without this the language replacement stylesheet is handed "" whenever the caller omits 'lang'
+ : (which the frontend always does), finds no 'edirom-lang-.xml', and silently falls back to
+ : 'edirom-lang-en.xml' — so a German edition renders English interface terms.
+ :
+ : @param $htmlParameters The HTML parameters of the request
+ : @return The language key
+ :)
+declare function dts-document:htmlLanguage(
+    $htmlParameters as map(xs:string, xs:string)
+) as xs:string {
+    if (map:contains($htmlParameters, "lang") and map:get($htmlParameters, "lang") ne "") then
+        map:get($htmlParameters, "lang")
+    else
+        edition:getLanguage('')
+};
+
+(:~
  : Wraps the selected nodes in place while preserving any required surrounding or referenced content.
+ : Besides the selection, the always preserved elements (headers), elements referenced through
+ : the followed reference attributes, measures referencing selected zones, and preceding
+ : sibling elements such as scoreDef are kept.
  :
  : @param $selection The selected elements to wrap
  : @param $document The source document containing the selection
  : @return The wrapped document fragment with the selected content kept in its original location and any required context preserved outside the wrapper
+ : @see dts-document:referenceClosure
+ : @see dts-document:copySelection
  :)
 declare function dts-document:wrapSelection(
     $selection as element()*,
     $document as node()
 ) as node()? {
-    let $alwaysPreserved := $document//*[node-name(.) = $dts-document:alwaysPreserveMEIElements or node-name(.) = $dts-document:alwaysPreserveTEIElements]
+    let $alwaysPreserved := $document//*[node-name(.) = $dts-util:alwaysPreserveMEIElements or node-name(.) = $dts-util:alwaysPreserveTEIElements]
     let $baseFullCopyNodes := ($selection, $alwaysPreserved)
     let $referencedNodes := dts-document:referenceClosure($document, $baseFullCopyNodes)
     let $referencingMeasures := dts-document:getMeasuresReferencingSelectedZones($document, $selection)
@@ -164,6 +174,7 @@ declare function dts-document:matchesNode(
 
 (:~
  : Collects sibling elements that must be preserved because they precede the kept nodes.
+ : Only the MEI elements listed in $dts-document:preserveIfPrecedingSiblingsMEIElements are collected.
  :
  : @param $keptNodes The nodes that remain in the wrapped result
  : @return The preceding sibling nodes that need to be preserved
@@ -180,6 +191,7 @@ declare function dts-document:preserveIfPrecedingSiblingNodes(
  : @param $document The source document
  : @param $nodes The initial nodes to expand
  : @return The closure of the supplied nodes and their referenced targets
+ : @see dts-document:localReferenceIds
  :)
 declare function dts-document:referenceClosure(
     $document as node(),
@@ -197,6 +209,7 @@ declare function dts-document:referenceClosure(
 
 (:~
  : Extracts local reference identifiers from the supplied nodes and their attributes.
+ : Only the attributes listed in $dts-document:followReferenceAttributes are inspected.
  :
  : @param $nodes The nodes from which to collect references
  : @return The distinct local reference ids found in the selected attributes
@@ -212,6 +225,7 @@ declare function dts-document:localReferenceIds(
 
 (:~
  : Extracts local reference identifiers from a sequence of attributes.
+ : Each whitespace-separated token starting with "#" and containing a valid identifier is returned without the "#".
  :
  : @param $attributes The attributes to inspect for fragment references
  : @return The distinct local reference ids found in those attributes
@@ -229,12 +243,15 @@ declare function dts-document:localReferenceIdsFromAttributes(
 
 (:~
  : Copies a selection tree while retaining the required nodes and wrapping selected children.
+ : Nodes to be copied in full are returned as they are, kept nodes are recreated shallowly
+ : with their attributes, and all other elements are dropped.
  :
  : @param $node The current node in the source tree
  : @param $selection The selected elements to copy
  : @param $fullCopyNodes Nodes that should be reproduced in full
  : @param $keptNodes Nodes that should be retained as context
  : @return The copied node tree for the selection
+ : @see dts-document:copySelectedChildren
  :)
 declare function dts-document:copySelection(
     $node as node(),
@@ -260,6 +277,8 @@ declare function dts-document:copySelection(
 
 (:~
  : Copies the children of a node and wraps the first selected child with a DTS wrapper.
+ : The wrapper contains the whole selection; the other selected children are omitted
+ : to avoid duplicates.
  :
  : @param $node The parent element whose children are being processed
  : @param $selection The selected elements to expose
@@ -312,221 +331,6 @@ declare function dts-document:getMeasuresReferencingSelectedZones(
 };
 
 (:~
- : Checks whether the supplied elements match a citation structure in the given citation tree.
- :
- : @param $elements The elements to test
- : @param $citationTree The citation tree to check against
- : @return `true()` when the elements are part of the citation tree, otherwise `false()`
- :)
-declare function dts-document:isInCitationTree(
-    $elements as element()*,
-    $citationTree as element(citeStructure)*
-) as xs:boolean {
-    some $citeStructure in ($citationTree, $citationTree//citeStructure)
-        satisfies dts-document:matchesCitationStructure($elements, $citeStructure)
-};
-
-(:~
- : Tests whether a selection consists only of elements that should always be preserved.
- :
- : @param $elements The elements to test
- : @return `true()` if all supplied elements are in the list of always preserved elements, otherwise `false()`
- :)
-declare function dts-document:isAlwaysPreservedSelection(
-    $elements as element()*
-) as xs:boolean {
-    every $node in $elements satisfies node-name($node) = $dts-document:alwaysPreserveMEIElements or node-name($node) = $dts-document:alwaysPreserveTEIElements
-};
-
-(:~
- : Tests whether the supplied elements match a single citation structure definition.
- :
- : @param $elements The elements to test
- : @param $citeStructure The citation structure definition to compare against
- : @return `true()` when the elements match the citation structure, otherwise `false()`
- :)
-declare function dts-document:matchesCitationStructure(
-    $elements as element()*,
-    $citeStructure as element(citeStructure)
-) as xs:boolean {
-    let $match := normalize-space($citeStructure/@match)
-    let $matchName :=
-        if (not($match)) then
-            ()
-        else
-            resolve-QName($match, $citeStructure)
-    return
-        exists($matchName)
-        and (every $node in $elements satisfies node-name($node) eq $matchName)
-};
-(:~
- : Selects a TEI page range between the supplied page breaks.
- :
- : @param $document The source document
- : @param $startPb The starting page break element
- : @param $endPb The ending page break element, if present
- : @return The page content selected between the supplied boundaries
- :)declare function dts-document:selectTEIPages(
-    $document as node(),
-    $startPb as node()*,
-    $endPb as node()*
-) as node()* {
-    let $nextPb := 
-        if ($endPb) then
-            ($endPb/following::tei:pb)[1]
-        else
-            ($startPb/following::tei:pb)[1]
-    let $pb1 := $startPb/@xml:id
-    let $pb2 := 
-        if ($nextPb) then
-            $nextPb/@xml:id
-        else
-            ''
-    let $commonAncestorID :=
-        if ($nextPb) then
-            ($startPb/ancestor-or-self::*[. intersect $nextPb/ancestor-or-self::*])[last()]/@xml:id
-        else
-            ($startPb/ancestor-or-self::*[. intersect (($document//text())[last()])/ancestor-or-self::*])[last()]/@xml:id
-    let $reduced :=
-        transform:transform($document, eutil:getDoc($eutil:xsltBase || '/reduceToPageById.xsl'),
-            <parameters>
-                <param name="pb1_id" value="{$pb1}"/>
-                <param name="pb2_id" value="{$pb2}"/>
-            </parameters>
-        )
-    return
-        $reduced/descendant-or-self::*[@xml:id = $commonAncestorID]/*
-};
-
-(:~
- : Selects nodes from the document only for those references that are actually covered by the supplied citation structure.
- :
- : @param $document The source document
- : @param $ref The reference value to resolve
- : @param $citationTree The citation tree used to locate matching nodes
- : @return The selected nodes matching the supplied citation definition
- :)
-declare function dts-document:selectBasedOnCiteStructure(
-    $document as node(),
-    $ref as xs:string?,
-    $citationTree as element(citeStructure)*
-) as node()* {
-    let $citeStructures := ($citationTree, $citationTree//citeStructure)
-    for $citeStructure in $citeStructures
-    let $match := normalize-space($citeStructure/@match)
-    let $use := normalize-space($citeStructure/@use)
-    let $matchName :=
-        if (not($match)) then
-            ()
-        else
-            resolve-QName($match, $citeStructure)
-    let $selected :=
-        if (not($match) or not($use) or not($ref)) then
-            ()
-        else
-            let $attributeName :=
-                if (starts-with($use, "@")) then
-                    substring($use, 2)
-                else
-                    ()
-            return
-                if ($attributeName) then
-                    $document//*[node-name(.) eq $matchName and string(@*[string(node-name(.)) eq $attributeName]) = $ref][1]
-                else
-                    ()
-    return
-        $selected
-};
-
-(:~
- : Resolves a document selection from a reference or a start/end pair, matching a given citation structure.
- :
- : @param $document The source document
- : @param $ref An optional reference to select a single unit
- : @param $start The optional start reference of a range
- : @param $end The optional end reference of a range
- : @param $citationTree The citation tree used to validate the selection
- : @return The selected nodes or range content
- :)
-declare function dts-document:selectElementOrRange(
-    $document as node(),
-    $ref as xs:string?,
-    $start as xs:string?,
-    $end as xs:string?,
-    $citationTree as element(citeStructure)*
-) as node()* {
-    if ($ref) then
-        let $citeStructureSelection := dts-document:selectBasedOnCiteStructure($document, $ref, $citationTree)
-        let $candidateSelection :=
-            if ($citeStructureSelection) then
-                $citeStructureSelection
-            else
-                $document//*[local-name() = $ref]
-        return
-            if (
-                $candidateSelection and
-                (dts-document:isInCitationTree($candidateSelection, $citationTree)
-                or dts-document:isAlwaysPreservedSelection($candidateSelection))
-                and (node-name($candidateSelection[1]) eq QName("http://www.tei-c.org/ns/1.0", "pb"))
-            ) then
-                dts-document:selectTEIPages($document, $candidateSelection, ())
-            else if (
-                $candidateSelection and
-                (dts-document:isInCitationTree($candidateSelection, $citationTree)
-                or dts-document:isAlwaysPreservedSelection($candidateSelection))
-            ) then
-                $candidateSelection
-            else if ($candidateSelection) then
-                error($errors:INVALID_PARAMETERS, "The selected citable units are not part of the citation tree specified for this document and are not part of the always preserved elements." || "Citation tree: " || string-join($citationTree/@xml:id, ", ") || ". Selected element: " || node-name($candidateSelection[1]) || ", Selected element @xml:id: " || $candidateSelection[1]/@xml:id)
-            else
-                error($errors:NOT_FOUND, "The specified citable units did not match any element in the document for the specified citation tree.")
-    else if ($start and $end) then
-        let $candidateStartNode := dts-document:selectBasedOnCiteStructure($document, $start, $citationTree)
-        let $candidateEndNode := dts-document:selectBasedOnCiteStructure($document, $end, $citationTree)
-        let $startNode :=
-            if (
-                $candidateStartNode and
-                dts-document:isInCitationTree($candidateStartNode, $citationTree)
-            ) then
-                $candidateStartNode
-            else if ($candidateStartNode) then
-                error($errors:INVALID_PARAMETERS, "The selected start citable unit is not part of the citation tree specified for this document." || "Citation tree: " || string-join($citationTree/@xml:id, ", ") || ". Selected element: " || node-name($candidateStartNode[1]) || ", Selected element @xml:id: " || $candidateStartNode[1]/@xml:id)
-            else
-                error($errors:NOT_FOUND, "The specified start citable unit did not match any element in the document for the specified citation tree.")
-        let $endNode :=
-            if (
-                $candidateEndNode and
-                dts-document:isInCitationTree($candidateEndNode, $citationTree)
-            ) then
-                $candidateEndNode
-            else if ($candidateEndNode) then
-                error($errors:INVALID_PARAMETERS, "The selected end citable unit is not part of the citation tree specified for this document." || "Citation tree: " || string-join($citationTree/@xml:id, ", ") || ". Selected element: " || node-name($candidateEndNode[1]) || ", Selected element @xml:id: " || $candidateEndNode[1]/@xml:id)
-            else
-                error($errors:NOT_FOUND, "The specified end citable unit did not match any element in the document for the specified citation tree.")
-        
-        return
-            if (node-name($startNode[1]) eq QName("http://www.tei-c.org/ns/1.0", "pb")
-            and node-name($endNode[1]) eq QName("http://www.tei-c.org/ns/1.0", "pb")) then
-                dts-document:selectTEIPages($document, $startNode, $endNode)
-            else if ($start eq $end) then
-                $startNode
-            else if (not($startNode/parent::* is $endNode/parent::*)) then
-                error($errors:INVALID_PARAMETERS, "The start and end citable units must have the same parent, or be page break elements." || "Selected start element: " || node-name($startNode[1]) || ", Selected start element @xml:id: " || $startNode[1]/@xml:id || ". Selected end element: " || node-name($endNode[1]) || ", Selected end element @xml:id: " || $endNode[1]/@xml:id)
-            else if ($startNode << $endNode) then
-                (
-                    $startNode,
-                    $startNode/following-sibling::*[
-                        . << $endNode
-                    ],
-                    $endNode
-                )
-            else
-                error($errors:INVALID_PARAMETERS, "Invalid start and end citable units. The start node must come before the end node. Start: " || $start || ", End: " || $end)
-    else
-        ()
-};
-
-(:~
  : Selects content according to the supplied parameters and wraps it for DTS output.
  :
  : @param $document The source document
@@ -535,6 +339,8 @@ declare function dts-document:selectElementOrRange(
  : @param $end The optional end reference of a range
  : @param $citationTree The citation tree used to validate the selection
  : @return The wrapped selection ready for output
+ : @see dts-document:selectElementOrRange
+ : @see dts-document:wrapSelection
  :)
 declare function dts-document:selectAndWrap(
     $document as node(),
@@ -549,7 +355,50 @@ declare function dts-document:selectAndWrap(
 };
 
 (:~
+ : Selects document content from a reference or range, expanding TEI page
+ : selections to the requested page content.
+ :
+ : @param $document The source document
+ : @param $ref An optional reference to select a single unit
+ : @param $start The optional start reference of a range
+ : @param $end The optional end reference of a range
+ : @param $citationTree The citation tree used to validate the selection
+ : @return The selected nodes or page content
+ : @see dts-util:selectRef
+ : @see dts-util:selectRange
+ : @see dts-util:selectTEIPages
+ :)
+declare function dts-document:selectElementOrRange(
+    $document as node(),
+    $ref as xs:string?,
+    $start as xs:string?,
+    $end as xs:string?,
+    $citationTree as element(citeStructure)*
+) as node()* {
+    let $resolvedSelection :=
+        if ($ref) then
+            dts-util:selectRef($document, $ref, $citationTree)
+        else if ($start and $end) then
+            dts-util:selectRange($document, $start, $end, $citationTree)
+        else
+            map { "selectedNodes": (), "startNode": (), "endNode": () }
+    let $selection := $resolvedSelection?selectedNodes
+    let $startBoundary := $resolvedSelection?startNode
+    let $endBoundary := $resolvedSelection?endNode
+    return
+        if (
+            exists($startBoundary)
+            and node-name($startBoundary[1]) eq QName("http://www.tei-c.org/ns/1.0", "pb")
+            and (empty($endBoundary) or node-name($endBoundary[1]) eq QName("http://www.tei-c.org/ns/1.0", "pb"))
+        ) then
+            dts-util:selectTEIPages($document, $startBoundary, $endBoundary)
+        else
+            $selection
+};
+
+(:~
  : Checks whether the supplied media type can be used with the document namespace.
+ : An empty media type is always compatible.
  :
  : @param $mediaType The requested media type
  : @param $namespace The document namespace identifier
@@ -571,33 +420,66 @@ declare function dts-document:isMediaTypeCompatible(
         contains($mediaType, "application/xml") or contains($mediaType, "text/xml") or contains($mediaType, "application/tei+xml") or contains($mediaType, "text/html")
     else if ($namespace eq "edirom") then
         contains($mediaType, "application/xml") or contains($mediaType, "text/xml")
+    else if ($namespace eq "x3d") then
+        contains($mediaType, "application/xml") or contains($mediaType, "text/xml") or $mediaType eq "model/x3d+xml"
     else
         false()
 };
 
 (:~
- : Resolves special resource aliases to their backing application resources.
+ : Checks whether a resource is a citation file within an installed application.
+ : Only plain paths of the form `xmldb:exist:///db/apps/.../CITATION.cff` are accepted;
+ : queries, fragments and relative path segments are rejected.
  :
- : @param $resource The requested resource identifier
- : @return The resolved resource URI
+ : @param $resource The resource identifier to check
+ : @return `true()` for an application-level CITATION.cff resource
  :)
-declare function dts-document:resolveSpecialResourceAlias(
+declare function dts-document:isCitationResource(
+    $resource as xs:string?
+) as xs:boolean {
+    $resource
+    and starts-with($resource, "xmldb:exist:///db/apps/")
+    and ends-with($resource, "/CITATION.cff")
+    and not(contains($resource, "?"))
+    and not(contains($resource, "#"))
+    and not(contains($resource, "/../"))
+    and not(contains($resource, "/./"))
+};
+
+(:~
+ : Loads a citation file as UTF-8 text without XML parsing or transformation.
+ :
+ : @param $resource The citation file resource identifier
+ : @return The citation file contents
+ : @error errors:UnsupportedDocumentFormatError if the resource is not an application-level CITATION.cff file
+ : @error errors:NotFoundError if the citation file does not exist
+ : @see dts-document:isCitationResource
+ :)
+declare function dts-document:citation(
     $resource as xs:string?
 ) as xs:string {
-    if (map:contains($dts-document:specialResourcesAliases, $resource)) then
-        map:get($dts-document:specialResourcesAliases, $resource)
+    if (not(dts-document:isCitationResource($resource))) then
+        error($errors:UNSUPPORTED_DOCUMENT_FORMAT, "Only application-level CITATION.cff resources can be returned as text.")
+    else if (util:binary-doc-available($resource)) then
+        util:binary-to-string(util:binary-doc($resource), "UTF-8")
     else
-        $resource
+        error($errors:NOT_FOUND, "The requested citation resource was not found.")
 };
 
 (:~
  : Transforms a TEI document fragment into HTML using the configured XSLT pipeline.
+ : The pipeline removes the DTS wrapper, replaces language-dependent terms, converts TEI to HTML
+ : (with the stylesheet from the xml-stylesheet instruction if present) and adds the ID prefix.
+ : The HTML profile determines additional stylesheet parameters.
  :
  : @param $xml The TEI source document fragment
  : @param $resource The resource identifier used for the transformation context
  : @param $xslInstruction An optional stylesheet processing instruction
- : @param $htmlParameters The HTML rendering parameters
+ : @param $htmlParameters The HTML rendering parameters, e.g. "lang", "idPrefix" and "htmlProfile"
  : @return The transformed HTML fragment
+ : @error errors:InvalidParametersError if the HTML profile is not supported
+ : @see dts-document:htmlProfileParameters
+ : @see dts-document:htmlLanguage
  :)
 declare function dts-document:transformTEIToHTML(
     $xml as node(),
@@ -619,7 +501,7 @@ declare function dts-document:transformTEIToHTML(
     let $doc := transform:transform($doc, $xslUnwrap, <parameters/>)
 
     (: Unpack html parameters :)
-    let $lang := if (map:contains($htmlParameters, "lang")) then map:get($htmlParameters, "lang") else ""
+    let $lang := dts-document:htmlLanguage($htmlParameters)
     let $idPrefix := if (map:contains($htmlParameters, "idPrefix")) then map:get($htmlParameters, "idPrefix") else ""
     let $htmlProfile := if (map:contains($htmlParameters, "htmlProfile")) then map:get($htmlParameters, "htmlProfile") else $dts-document:defaultHTMLProfile
 
@@ -671,11 +553,13 @@ declare function dts-document:transformTEIToHTML(
 
 (:~
  : Converts a document header to HTML for display in the application.
+ : The DTS wrapper is removed first; MEI and TEI headers use their own stylesheets.
  :
  : @param $xml The header XML to transform
  : @param $namespace The document namespace identifier
  : @param $htmlParameters The HTML rendering parameters
  : @return The transformed HTML header fragment
+ : @error errors:UnsupportedDocumentFormatError if the namespace is neither MEI nor TEI
  :)
 declare function dts-document:transformHeaderToHTML(
     $xml as node(),
@@ -689,16 +573,14 @@ declare function dts-document:transformHeaderToHTML(
     let $doc := transform:transform($doc, $xslUnwrap, <parameters/>)
 
     (: Unpack html parameters :)
-    let $lang := if (map:contains($htmlParameters, "lang")) then map:get($htmlParameters, "lang") else ""
+    let $lang := dts-document:htmlLanguage($htmlParameters)
 
     (: Convert to HTML :)
     let $xslConvert :=
         if ($namespace eq "mei") then
             eutil:getDoc($eutil:xsltBase || '/meiHead2HTML.xsl')
-        (: TODO Verify how to make the stylesheet work again. The stylesheet is importing files that are no longer available.
         else if ($namespace eq "tei") then
             eutil:getDoc($eutil:xsltBase || '/tei/profiles/edirom-header/teiHeader2HTML.xsl')
-        :)
         else
             error($errors:UNSUPPORTED_DOCUMENT_FORMAT, "The header cannot be converted to HTML for the requested document format. Namespace: " || $namespace)
     let $parameters := (
@@ -714,6 +596,8 @@ declare function dts-document:transformHeaderToHTML(
 
 (:~
  : Converts an XML element into a map representation for JSON-style output.
+ : Attributes become string entries, direct non-blank text becomes the entry "text",
+ : and child elements are grouped by name into arrays of maps.
  :
  : @param $element The XML element to convert
  : @return A map representation of the supplied element
@@ -765,27 +649,21 @@ declare function local:to-map(
 
 (:~
  : Selects the root-level citation tree elements from the supplied XML document.
+ : These are the elements matched by the first top-level citation structure, from the
+ : first to the last match, including the siblings in between.
  :
  : @param $xml The source document
  : @param $citationTree The citation tree to evaluate
  : @return The selected citation-tree root elements
+ : @error errors:InvalidParametersError if the first and last match do not share a parent or are in the wrong order
+ : @see dts-util:findCiteStructureMatches
  :)
 declare function dts-document:selectCitationTreeRootElements(
     $xml as node(),
     $citationTree as element(citeStructure)*
 ) as element()* {
     let $topLevel := $citationTree[1]
-    let $match := normalize-space($topLevel/@match)
-    let $matchName :=
-        if ($match) then
-            resolve-QName($match, $topLevel)
-        else
-            ()
-    let $selection :=
-        if (exists($matchName)) then
-            $xml//*[node-name(.) eq $matchName]
-        else
-            ()
+    let $selection := dts-util:findCiteStructureMatches($xml, $topLevel)
     let $startNode := $selection[1]
     let $endNode := $selection[last()]
     let $start := $startNode/@xml:id
@@ -814,6 +692,9 @@ declare function dts-document:selectCitationTreeRootElements(
  : @param $xml The source document
  : @param $citationTree The citation tree used to determine the wrapping
  : @return The document, wrapped if necessary
+ : @error errors:InvalidParametersError if the citation tree matches no elements in the document
+ : @see dts-document:selectCitationTreeRootElements
+ : @see dts-document:wrapSelection
  :)
 declare function dts-document:enforceWrapping(
     $xml as node(),
@@ -835,6 +716,7 @@ declare function dts-document:enforceWrapping(
  :
  : @param $xml The MEI element
  : @return A map representation of the wrapped subtree
+ : @see local:to-map
  :)
 declare function dts-document:wrappedMEIToMap(
     $xml as node()
@@ -847,7 +729,7 @@ declare function dts-document:wrappedMEIToMap(
 (:~
  : Prepares MEI content for JSON output by adding any required attributes and
  : expanding configured reference attributes into elements containing copies
- : of their referenced targets.
+ : of their referenced targets. The work is done by the stylesheet edirom_processMEIForJSONOutput.xsl.
  :
  : @param $xml The source MEI document
  : @param $addMeasuresToZones Whether measure information should be attached to zones in the output
@@ -877,14 +759,25 @@ declare function dts-document:processForJSON(
 (:~
  : Returns the requested document representation for the supplied selection and output format.
  :
+ : The parameters are validated first. A "text/plain" request returns a citation file. Otherwise
+ : the resource is loaded, the missing xml:id attributes are generated (except for X3D), and the
+ : selection is made and wrapped. The output is then produced according to the media type:
+ : X3D as XML, XML (optionally unwrapped), HTML for TEI documents or for the header profile, or
+ : JSON for MEI documents.
+ :
  : @param $resource The resource identifier to load
  : @param $ref An optional reference to select a single unit
  : @param $start The optional start reference of a range
  : @param $end The optional end reference of a range
  : @param $tree The optional citation tree identifier to use
  : @param $mediaType The requested output media type
- : @param $htmlParameters HTML rendering parameters for the response
+ : @param $htmlParameters HTML rendering parameters for the response, e.g. "lang", "idPrefix" and "htmlProfile"
+ : @param $xmlParameters XML output parameters; the key "unwrap" set to true removes the DTS wrapper
  : @return The document content in the requested representation
+ : @error errors:InvalidParametersError if ref is combined with start or end, only one of start and end is given, or a text/plain request uses selection parameters
+ : @error errors:NotFoundError if the resource or the citation file is not found
+ : @error errors:UnsupportedMediaTypeError if the media type is incompatible with the document format or not supported
+ : @error errors:UnsupportedDocumentFormatError if the document format is not supported
  :)
 declare function dts-document:document(
     $resource as xs:string?,
@@ -893,28 +786,42 @@ declare function dts-document:document(
     $end as xs:string?,
     $tree as xs:string?,
     $mediaType as xs:string?,
-    $htmlParameters as map(xs:string, xs:string)
+    $htmlParameters as map(xs:string, xs:string),
+    $xmlParameters as map(*)
 ) as item() {
     if ($ref and ($start or $end)) then
         error($errors:INVALID_PARAMETERS, "The 'ref' parameter cannot be used together with 'start' or 'end'.")
     else if (($start and not($end)) or ($end and not($start))) then
         error($errors:INVALID_PARAMETERS, "Both 'start' and 'end' parameters must be provided together.")
+    else if ($mediaType eq "text/plain") then
+        if ($ref or $start or $end) then
+            error($errors:INVALID_PARAMETERS, "Text resources do not support document selection parameters.")
+        else
+            dts-document:citation($resource)
     else
-        let $resource := dts-document:resolveSpecialResourceAlias($resource)
+        let $resource := dts-util:resolveSpecialResourceAlias($resource)
+        let $isX3d := ends-with(lower-case($resource), ".x3d")
         let $document := eutil:getDoc($resource)/root()
         let $document :=
             if ($document) then
-                eutil:add-xml-ids($document)
+                if ($isX3d) then
+                    $document
+                else
+                    eutil:add-xml-ids($document)
             else
                 error($errors:NOT_FOUND, "The requested resource was not found.")
-        let $namespace := eutil:getNamespace($document/*)
-        let $citationTree := eutil:getDoc($eutil:app-root || '/data/trees/citationTrees' || upper-case($namespace) || '.xml')/refsDecl/citeStructure[
-            not($tree) or @xml:id = $tree
-        ]
+        let $namespace :=
+            if ($isX3d) then
+                "x3d"
+            else
+                eutil:getNamespace($document/*)
+        let $citationTree :=
+            if ($isX3d) then
+                ()
+            else
+                dts-util:selectCitationTree($document, $tree)
         let $mediaTypeCompatible := dts-document:isMediaTypeCompatible($mediaType, $namespace)
-
-
-        let $outputXmlRaw := 
+        let $outputXmlRaw :=
             if (not($mediaTypeCompatible)) then
                 error($errors:UNSUPPORTED_MEDIA_TYPE, "The requested media type is not compatible with the document format. Media type: " || $mediaType || ", Namespace: " || $namespace)
             else if (not($ref) and not($start) and not($end) and $mediaType eq "application/json") then
@@ -922,16 +829,36 @@ declare function dts-document:document(
             else if (not($ref) and not($start) and not($end)) then
                 $document/*
             else if ($namespace eq "mei" or $namespace eq "tei") then
-                dts-document:selectAndWrap($document, $ref, $start, $end, $citationTree)             
+                dts-document:selectAndWrap($document, $ref, $start, $end, $citationTree)
             else
                 error($errors:UNSUPPORTED_DOCUMENT_FORMAT, "The format of the requested document is not supported. Namespace: " || $namespace )
-        
+
         (: TODO: transformations should be applied here only when edirom output is requested :)
         let $xslPrepare := eutil:getDoc($eutil:xsltBase || '/edirom_prepareAnnotsForRendering.xsl')
-        let $outputXml := transform:transform($outputXmlRaw, $xslPrepare, <parameters/>)
+        let $outputXml :=
+            if ($isX3d) then
+                $outputXmlRaw
+            else
+                transform:transform($outputXmlRaw, $xslPrepare, <parameters/>)
 
         let $output :=
-            if (contains($mediaType, "xml")) then
+            if ($isX3d and $mediaType eq "model/x3d+xml") then
+                serialize($outputXml, map {
+                    "method": "xml",
+                    "omit-xml-declaration": true()
+                })
+            else if ($isX3d) then
+                (: generic XML request (e.g. the XML view): return the node —
+                 : a pre-serialized string would get entity-escaped again by
+                 : the response serializer :)
+                document { $outputXml }
+            else if (contains($mediaType, "xml") and map:contains($xmlParameters, "unwrap") and map:get($xmlParameters, "unwrap") eq true()) then
+                (: Remove DTS wrapper :)
+                let $xslUnwrap := eutil:getDoc($eutil:xsltBase || '/removeDtsWrapper.xsl')
+                let $outputXml := transform:transform($outputXml, $xslUnwrap, <parameters/>)
+                return
+                    document { $outputXml }
+            else if (contains($mediaType, "xml")) then
                 document { $outputXml }
             else if (contains($mediaType, "html") and (map:contains($htmlParameters, "htmlProfile")) and map:get($htmlParameters, "htmlProfile") eq "edirom-header") then
                 document { dts-document:transformHeaderToHTML($outputXml, $namespace, $htmlParameters) }
@@ -941,7 +868,7 @@ declare function dts-document:document(
                     document { dts-document:transformTEIToHTML($outputXml, $resource, $xslInstruction, $htmlParameters) }
             else if ($namespace eq "mei" and contains($mediaType, "json")) then
                 let $addMeasuresToZones :=
-                    if (dts-document:isInCitationTree(element mei:measure { }, $citationTree)) then
+                    if (dts-util:isInCitationTree(element mei:measure { }, $citationTree)) then
                         false()
                     else
                         true()

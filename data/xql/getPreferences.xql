@@ -6,6 +6,15 @@ xquery version "3.1";
 (:~
  : Returns preferences as JSON or XML.
  :
+ : In JSON mode the default preferences and the preferences of the given edition are
+ : merged into one map. Each entry becomes a key/value pair, and all web-component
+ : definitions are grouped under the key "web-components" together with their options.
+ : In any other mode the default preferences document is returned as XML.
+ :
+ : @param $mode output mode; "json" for JSON, anything else for XML (request parameter)
+ : @param $edition ID of the edition whose preferences are merged in (request parameter)
+ : @return JSON streamed to the response in "json" mode, otherwise the default preferences XML
+ :
  : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
  :)
 

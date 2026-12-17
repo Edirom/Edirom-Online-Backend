@@ -6,6 +6,10 @@ xquery version "3.1";
 (:~
 : Returns a JSON representation of all Works inside an Edition.
 :
+: Request parameters:
+: - editionId: URI of the Edition whose Works are returned
+:
+: @return A JSON array with the details of each Work
 : @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
 :)
 

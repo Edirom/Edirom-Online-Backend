@@ -3,6 +3,18 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the audio recordings of an MEI document as JSON.
+ :
+ : For each mei:recording the title, artist (as 'composer'), album (as 'work'), the audio
+ : file URL and its MIME type are extracted. Double quotes in text values are escaped.
+ :
+ : Request parameters:
+ : - uri: URI of the MEI document; a trailing fragment ('#id') is ignored
+ :
+ : @return A JSON object with the fields 'audios' (array of recordings), 'success' and 'total'
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";

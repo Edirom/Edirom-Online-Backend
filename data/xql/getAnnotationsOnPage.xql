@@ -4,7 +4,18 @@ xquery version "3.1";
  :)
 
 (:~
- :  Returns a JSON sequence with all anotations on a specific page.
+ :  Returns a JSON sequence with all annotations on a specific page.
+ :
+ :  The page is an mei:surface of a source. Annotations are found through the zones of the surface,
+ :  the measures and staves pointing to those zones via @facs, and embedded SVG elements.
+ :
+ :  Request parameters:
+ :  <ul>
+ :    <li><code>uri</code>: xmldb-URI of the source</li>
+ :    <li><code>pageId</code>: xml:id of the mei:surface</li>
+ :    <li><code>edition</code>: xmldb-URI of the Edirom edition file</li>
+ :    <li><code>mode</code>: optional; <code>taxonomies</code> adds taxonomy information</li>
+ :  </ul>
  :
  :  @author <a href="mailto:roewenstrunk@edirom.de">Daniel Röwenstrunk</a>
  :  @author <a href="mailto:bohl@edirom.de">Benjamin W. Bohl</a>
@@ -15,6 +26,7 @@ xquery version "3.1";
 
 import module namespace functx = "http://www.functx.com";
 
+import module namespace annotation = "http://www.edirom.de/xquery/annotation" at "../xqm/annotation.xqm";
 import module namespace edition = "http://www.edirom.de/xquery/edition" at "../xqm/edition.xqm";
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";
 
@@ -36,16 +48,37 @@ declare option output:method "json";
 declare option output:media-type "application/json";
 
 
+(: VARIABLE DECLARATIONS =================================================== :)
+
+(:~ Request parameter <code>uri</code>: the xmldb-URI of the source. :)
+declare variable $sourceUri := request:get-parameter('uri', '');
+
+(:~ Request parameter <code>edition</code>: the xmldb-URI of the Edirom edition file. :)
+declare variable $edition := request:get-parameter('edition', '');
+
+(:~ Request parameter <code>pageId</code>: the xml:id of the mei:surface. :)
+declare variable $surfaceId := request:get-parameter('pageId', '');
+
+(:~ Request parameter <code>mode</code>; the value <code>taxonomies</code> adds taxonomy classes to each annotation. :)
+declare variable $mode := request:get-parameter('mode', '');
+
+
 (: FUNCTION DECLARATIONS =================================================== :)
 
 (:~
  : Returns a JSON array of annotations
  :
- : @param $sourceUriSharp the xmldb-uri of a mei-source with a trailing #
- : @param $surfaceId the xml:id of a mei:surface element
- : @param $annotations the mei:annotation elements to consider
+ : Each annotation becomes a map with the keys <code>id</code>, <code>plist</code>,
+ : <code>svgList</code>, <code>fn</code>, <code>uri</code>, <code>priority</code> and
+ : <code>categories</code>. In <code>taxonomies</code> mode the key <code>taxonomyClasses</code>
+ : is added.
  :
- : @returns a JSON array of annotations
+ : @param $sourceUriSharp the xmldb-uri of a mei-source with a trailing #
+ : @param $surfaceId the xml:id of a mei:surface element (currently not used in the function body)
+ : @param $annotations the mei:annot elements to consider
+ : @param $elems the zones, measures, staves and SVG elements of the page that annotations may reference
+ :
+ : @return a JSON array of annotations
  :)
 declare function local:getAnnotations($sourceUriSharp as xs:string, $surfaceId as xs:string, $annotations as element()*, $elems as element()*) as array(*)* {
     array {
@@ -61,6 +94,8 @@ declare function local:getAnnotations($sourceUriSharp as xs:string, $surfaceId a
         
         let $cat := $annotation/mei:ptr[@type = "categories"]/replace(@target, '#', '') || string-join($classes[contains(., 'annotation.category.')], ' ')
         
+        let $taxonomyClasses := string-join(annotation:get-class-idrefs-as-sequence($annotation), ' ')
+
         let $plist.raw :=
             for $p in tokenize(normalize-space($annotation/@plist), ' ')
             let $p.noSharp := replace($p, '#', '')
@@ -75,28 +110,46 @@ declare function local:getAnnotations($sourceUriSharp as xs:string, $surfaceId a
         let $svgList as array(*)* := local:getAnnotSVGs($id, $plist.raw, $elems)
         
         let $plist as array(*)* := local:getParticipants($id, $plist.raw, $elems)
+
+        let $baseMap := map {
+            'id': $id,
+            'plist': $plist,
+            'svgList': $svgList,
+            'fn': 'loadLink("' || $uri || '")',
+            'uri': $uri,
+            'priority': $prio,
+            'categories': $cat            
+        }
+
+        let $taxonomiesMap := map {
+            'taxonomyClasses': $taxonomyClasses
+        }
         
         return
-            map {
-                'id': $id,
-                'plist': $plist,
-                'svgList': $svgList,
-                'fn': 'loadLink("' || $uri || '")',
-                'uri': $uri,
-                'priority': $prio,
-                'categories': $cat
-            }
+            if($mode eq 'taxonomies') then (
+                map:merge((
+                    $baseMap,
+                    $taxonomiesMap
+                ))
+            )
+            else (
+                $baseMap
+            )
     }
 };
 
+
 (:~
  : Returns all annotations in all works of an edirom-edition containing references to a list of IDs from one source
+ :
+ : Both full references (<code>uri#id</code>) and local references (<code>#id</code>) are considered.
+ : Duplicate results are removed with functx:distinct-deep().
  :
  : @param $edition The xmldb-uri to the edirom-edition file
  : @param $uri The xmldb-uri to the source-file
  : @param $elemIds The element-IDs to check (most likely measures and zones)
  :
- : @returns A sequence of mei:annot elements
+ : @return A sequence of mei:annot elements
  :)
 declare function local:findAnnotations($edition as xs:string, $uri as xs:string, $elemIds as xs:string*) as element()* {
     
@@ -125,11 +178,11 @@ declare function local:findAnnotations($edition as xs:string, $uri as xs:string,
 (:~
  : Returns an array of JSON representations of all participants of an annotation
  :
- : @param $annotId The id of the annotation to process
+ : @param $annoId The id of the annotation to process
  : @param $plist The list of participants referenced by the annotation
- : @param $elem A sequence of elements which could be relevant
+ : @param $elems A sequence of elements which could be relevant
  :
- : @returns an array of map objects with the keys "id", "type", "ulx", "uly", "lrx", and "lry" 
+ : @return an array of map objects with the keys "id", "type", "ulx", "uly", "lrx", and "lry" 
  :)
 declare function local:getParticipants($annoId as xs:string, $plist as xs:string*, $elems as element()*) as array(*)* {
     
@@ -156,11 +209,11 @@ declare function local:getParticipants($annoId as xs:string, $plist as xs:string
 (:~
  : Returns an array of JSON representations of all SVGs of an annotation
  :
- : @param $annotId The id of the annotation to process
+ : @param $annoId The id of the annotation to process
  : @param $plist The list of participants referenced by the annotation
- : @param $elem A sequence of elements which could be relevant
+ : @param $elems A sequence of elements which could be relevant
  :
- : @returns an array of map objects with the keys "id" and "svg"
+ : @return an array of map objects with the keys "id" and "svg"
  :)
 declare function local:getAnnotSVGs($annoId as xs:string, $plist as xs:string*, $elems as element()*) as array(*)* {
     
@@ -182,15 +235,15 @@ declare function local:getAnnotSVGs($annoId as xs:string, $plist as xs:string*, 
 
 (:~
  : Reads the coordinates of an element referenced from an mei:annot/@plist
- : If the element name is 'measure' or 'staff' theses will be fetched from
+ : If the element name is 'measure' or 'staff' these will be fetched from
  : a zone referenced with the @facs attribute
  : If the zone does not have an @ulx attribute or if there is no zone being referenced
- : the function will return -1 as avalue for all coordinates
+ : the function will return -1 as a value for all coordinates
  :
  : @param $participant The element to process
  :
- : @returns A sequence with coordinates (ulx, uly, lrx, lry)
- : @error A fallback sequence wit -1 as all values: (-1, -1, -1, -1)
+ : @return A sequence with coordinates (ulx, uly, lrx, lry)
+ : @error A fallback sequence with -1 as all values: (-1, -1, -1, -1)
 :)
 declare function local:getCoordinates($participant as element()) as xs:integer+ {
 
@@ -210,15 +263,9 @@ declare function local:getCoordinates($participant as element()) as xs:integer+ 
 
 (: QUERY BODY ============================================================== :)
 
-let $edition := request:get-parameter('edition', '')
-
-let $sourceUri := request:get-parameter('uri', '')
-
 let $sourceUriSharp := concat($sourceUri, '#')
 
 let $mei := eutil:getDoc($sourceUri)
-
-let $surfaceId := request:get-parameter('pageId', '')
 
 let $surface := $mei/id($surfaceId)
 

@@ -3,6 +3,16 @@ xquery version "3.1";
  : For LICENSE-Details please refer to the LICENSE file in the root directory of this repository.
  :)
 
+(:~
+ : Returns the header of a document as an HTML fragment.
+ :
+ : Request parameters:
+ : "uri" is the URI of the document; a fragment identifier ("#...") is ignored.
+ : "type" selects the transformation: "work", "source" and "recording" use meiHead2HTML.xsl,
+ : "text" uses tei/profiles/edirom-header/teiHeader2HTML.xsl. For any other type the result is
+ : empty. The stylesheets receive the parameters "base" and "lang".
+ :)
+
 (: IMPORTS ================================================================= :)
 
 import module namespace eutil = "http://www.edirom.de/xquery/eutil" at "../xqm/eutil.xqm";
@@ -40,28 +50,28 @@ let $base := $eutil:xsltBase || '/'
 
 return
     if ($type = 'work') then (
-        transform:transform($doc, concat($base, 'meiHead2HTML.xsl'),
+        transform:transform($doc, eutil:getDoc($base || 'meiHead2HTML.xsl'),
             <parameters>
                 <param name="base" value="{$base}"/>
                 <param name="lang" value="{$lang}"/>
             </parameters>
         )
     ) else if ($type = 'source') then (
-        transform:transform($doc, concat($base, 'meiHead2HTML.xsl'),
+        transform:transform($doc, eutil:getDoc($base || 'meiHead2HTML.xsl'),
             <parameters>
                 <param name="base" value="{$base}"/>
                 <param name="lang" value="{$lang}"/>
             </parameters>
         )
     ) else if ($type = 'recording') then (
-        transform:transform($doc, concat($base, 'meiHead2HTML.xsl'),
+        transform:transform($doc, eutil:getDoc($base || 'meiHead2HTML.xsl'),
             <parameters>
                 <param name="base" value="{$base}"/>
                 <param name="lang" value="{$lang}"/>
             </parameters>
         )
     ) else if ($type = 'text') then (
-        transform:transform($doc, concat($base, 'teiHeader2HTML.xsl'),
+        transform:transform($doc, eutil:getDoc($base || 'tei/profiles/edirom-header/teiHeader2HTML.xsl'),
             <parameters>
                 <param name="base" value="{$base}"/>
                 <param name="lang" value="{$lang}"/>
