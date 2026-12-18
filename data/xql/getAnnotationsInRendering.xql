@@ -41,14 +41,14 @@ declare option output:media-type "application/json";
 
 (: VARIABLE DECLARATIONS =================================================== :)
 
-(:~ Request parameter <code>uri</code>: the xmldb-URI of the rendered MEI file. :)
-declare variable $uri := request:get-parameter('uri', '');
-
 (:~ Request parameter <code>edition</code>: the xmldb-URI of the Edirom edition file. :)
 declare variable $edition := request:get-parameter('edition', '');
 
 (:~ Request parameter <code>elementIds</code>: the xml:ids of the rendered elements. :)
 declare variable $elementIds := tokenize(normalize-space(translate(request:get-parameter('elementIds', ''), ',', ' ')), ' ');
+
+(:~ Request parameter <code>uri</code>: the xmldb-URI of the rendered MEI file. :)
+declare variable $uri := request:get-parameter('uri', '');
 
 
 (: QUERY BODY ============================================================== :)
