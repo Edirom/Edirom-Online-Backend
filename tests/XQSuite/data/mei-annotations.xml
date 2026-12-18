@@ -86,6 +86,14 @@
                   <!-- 7. A class token resolving to a mei:term outside any taxonomy. -->
                   <annot xml:id="test.annot.term-outside-taxonomy" type="editorialComment"
                          class="#test.priority.high">Legacy priority as term</annot>
+
+                  <!-- 8. and 9. are for annotation:getAnnotationsReferencingElements:
+                       an annotation pointing to a measure of another (rendered) file,
+                       and one pointing to a measure of this file. -->
+                  <annot xml:id="test.annot.plist-other" type="editorialComment"
+                         plist="xmldb:exist:///db/test/rendered.xml#m1">References another file</annot>
+                  <annot xml:id="test.annot.plist-self" type="editorialComment"
+                         plist="xmldb:exist:///db/apps/Edirom-Online-Backend/tests/XQSuite/data/mei-annotations.xml#test.measure.1">References this file</annot>
                </section>
             </score>
          </mdiv>
