@@ -102,3 +102,63 @@ declare
     function ann:is-fully-taxonomised($annotId as xs:string) as xs:string {
         string(annotation:is-fully-taxonomised(doc($ann:annotations)/id($annotId)))
 };
+
+
+(: annotation:getAnnotationsReferencingElements ========================== :)
+
+(:~ Only annotations referencing one of the given ids of the rendered file are returned,
+   with the referenced ids in @plist order. :)
+declare
+    %test:assertEquals("a1:m2 m1|a3:m3")
+function ann:referencing-elements() as xs:string {
+    let $annots := (
+        <mei:annot xml:id="a1" type="editorialComment" plist="x:/s.xml#m1 x:/e.xml#m2 x:/e.xml#m1"/>,
+        <mei:annot xml:id="a2" type="editorialComment" plist="x:/s.xml#m1 x:/e.xml#m9"/>,
+        <mei:annot xml:id="a3" type="editorialComment" plist="x:/e.xml#m3"/>
+    )
+    return string-join(
+        for $m in annotation:getAnnotationsReferencingElements($annots, "x:/e.xml", ("m1", "m2", "m3"))
+        return $m?id || ":" || string-join($m?targets?*, " "), "|")
+};
+
+(:~ A prefix of the file name is not the file: e.xml does not match e.xml.bak. :)
+declare
+    %test:assertEmpty
+function ann:referencing-elements-exact-file() {
+    annotation:getAnnotationsReferencingElements(
+        <mei:annot xml:id="a1" type="editorialComment" plist="x:/e.xml.bak#m1"/>, "x:/e.xml", "m1")
+};
+
+(:~ The classes for the icon combine @type, @class and the legacy pointers, without '#'. :)
+declare
+    %test:assertEquals("editorialComment ediromAnnotPrio2 cat.a cat.b")
+function ann:referencing-elements-classes() as xs:string {
+    let $a := <mei:annot xml:id="a1" type="editorialComment" class="#ediromAnnotPrio2 #cat.a"
+                  plist="x:/e.xml#m1"><mei:ptr type="categories" target="#cat.b"/></mei:annot>
+    return annotation:getAnnotationsReferencingElements($a, "x:/e.xml", "m1")?classes
+};
+
+(:~ The uri points to the annotation in its own (stored) file, so tooltip and click can load it. :)
+declare
+    %test:assertEquals("xmldb:exist:///db/apps/Edirom-Online-Backend/tests/XQSuite/data/mei-annotations.xml#test.annot.plist-other")
+function ann:referencing-elements-uri() as xs:string {
+    annotation:getAnnotationsReferencingElements(
+        doc($ann:annotations)//mei:annot, "xmldb:exist:///db/test/rendered.xml", "m1")?uri
+};
+
+(:~ Annotations stored in the rendered file itself are already part of the rendering. :)
+declare
+    %test:assertEmpty
+function ann:referencing-elements-skips-rendered-file() {
+    annotation:getAnnotationsReferencingElements(
+        doc($ann:annotations)//mei:annot, $ann:annotations, "test.measure.1")
+};
+
+(:~ Counter-check for the test above: the same annotation is found from another file's view. :)
+declare
+    %test:assertEquals("test.annot.plist-self")
+function ann:referencing-elements-self-from-elsewhere() as xs:string {
+    let $a := doc($ann:annotations)/id("test.annot.plist-self")
+    let $copy := <mei:annot xml:id="test.annot.plist-self" plist="{$a/@plist}"/>
+    return annotation:getAnnotationsReferencingElements($copy, $ann:annotations, "test.measure.1")?id
+};
