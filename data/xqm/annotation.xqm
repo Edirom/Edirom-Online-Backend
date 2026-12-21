@@ -461,3 +461,47 @@ declare function annotation:get-referenced-categories-as-taxonomy-array(
             return []
         }
 };
+
+(:~
+ : Returns the Annotations whose @plist references elements of a rendered document
+ :
+ : Used for the Verovio view: Annotations that are kept outside the rendered file (e.g. in the
+ : work file) and point to its measures via @plist. Annotations stored in the rendered document
+ : itself are left out, they are already part of the rendering.
+ :
+ : @param $annots The Annotations to consider (e.g. all mei:annot of the edition)
+ : @param $uri    The xmldb-URI of the rendered document
+ : @param $ids    The xml:ids of the rendered elements (e.g. the measures of the current page)
+ : @return One map per Annotation with the keys 'id', 'uri', 'targets' (the referenced ids
+ :         from $ids, in @plist order) and 'classes' (@type, @class and the priority/categories
+ :         pointers, as used for the CSS classes of the annotation icons)
+ :)
+declare function annotation:getAnnotationsReferencingElements($annots as element()*, $uri as xs:string,
+    $ids as xs:string*) as map(*)* {
+
+    let $prefix := $uri || '#'
+    let $docPath := substring-after($uri, 'xmldb:exist://')
+
+    for $anno in $annots
+    let $docUri := document-uri(root($anno))
+    where not($docUri and string($docUri) = $docPath)
+    let $targets := distinct-values(
+        for $p in tokenize(normalize-space($anno/@plist), ' ')
+        where starts-with($p, $prefix)
+        let $id := substring-after($p, $prefix)
+        where $id = $ids
+        return $id)
+    where exists($targets)
+    let $classes := (
+        tokenize(normalize-space($anno/@type), ' '),
+        tokenize(replace(normalize-space($anno/@class), '#', ''), ' '),
+        $anno/mei:ptr[@type = ('priority', 'categories')]/tokenize(replace(normalize-space(@target), '#', ''), ' ')
+    )
+    return
+        map {
+            'id': string($anno/@xml:id),
+            'uri': if ($docUri) then 'xmldb:exist://' || $docUri || '#' || $anno/@xml:id else '',
+            'targets': array { $targets },
+            'classes': string-join(distinct-values($classes), ' ')
+        }
+};
