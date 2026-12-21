@@ -35,6 +35,17 @@ declare
     %test:args("<titleStmt xmlns='http://www.tei-c.org/ns/1.0'>
         <title type='main'>Autographe Partitur</title></titleStmt>", 
         "de")       %test:assertEquals("Autographe Partitur")
+    (: mei:annot with head elements (valid MEI 5) :)
+    %test:args("<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><head xml:lang='en'>English title</head><p xml:lang='de'>Text mit <title>Werktitel</title></p></annot>",
+        "en")       %test:assertEquals("English title")
+    %test:args("<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><p>Text</p></annot>",
+        "en")       %test:assertEquals("Deutscher Titel")
+    (: mei:annot with an empty head in the requested language: the first non-empty head is used :)
+    %test:args("<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><head xml:lang='en'></head><p>Text</p></annot>",
+        "en")       %test:assertEquals("Deutscher Titel")
+    (: mei:annot with title: title is used, as before :)
+    %test:args("<annot xmlns='http://www.music-encoding.org/ns/mei'><title xml:lang='en'>Title</title><head xml:lang='en'>Head</head></annot>",
+        "en")       %test:assertEquals("Title")
     function eut:test-getLocalizedTitle($node as element(), $lang as xs:string?) as xs:string {
         eutil:getLocalizedTitle($node, $lang)
 };
@@ -173,6 +184,14 @@ declare
     %test:arg("node", "<p xmlns='http://www.w3.org/1999/xhtml'>string</p>") %test:assertEquals("string")   
     (: Test output with random element w/ children :)
     %test:arg("node", "<div xmlns='http://www.w3.org/1999/xhtml'><p><span>string</span></p></div>") %test:assertEquals("string")
+    (: Test output for mei:annot with two head child elements (valid MEI 5) and existing language :)
+    %test:arg("node", "<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><head xml:lang='en'>English title</head><p xml:lang='de'>Text</p></annot>") %test:assertEquals("English title")
+    (: Test output for mei:annot with one head child element and non-existing language :)
+    %test:arg("node", "<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><p>Text</p></annot>") %test:assertEquals("Deutscher Titel")
+    (: Test output for mei:annot with title and head: title is used, as before :)
+    %test:arg("node", "<annot xmlns='http://www.music-encoding.org/ns/mei'><title xml:lang='en'>Title</title><head xml:lang='en'>Head</head></annot>") %test:assertEquals("Title")
+    (: Test output for another MEI element with head: head is not used as name :)
+    %test:arg("node", "<div xmlns='http://www.music-encoding.org/ns/mei'><head>Head</head> <p>Text</p></div>") %test:assertEquals("Head Text")
     function eut:test-getLocalizedName-1-arity-en($node as element()) as xs:string? {
         eutil:getLocalizedName($node, "en")
 };
@@ -201,6 +220,10 @@ declare
     %test:arg("node", "<p xmlns='http://www.w3.org/1999/xhtml'>string</p>") %test:assertEquals("string")   
     (: Test output with random element w/ children :)
     %test:arg("node", "<div xmlns='http://www.w3.org/1999/xhtml'><p><span>string</span></p></div>") %test:assertEquals("string")
+    (: Test output for mei:annot with two head child elements (valid MEI 5) and existing language :)
+    %test:arg("node", "<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><head xml:lang='en'>English title</head><p xml:lang='de'>Text</p></annot>") %test:assertEquals("Deutscher Titel")
+    (: Test output for mei:annot with one head child element and non-existing language :)
+    %test:arg("node", "<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='en'>English title</head><p>Text</p></annot>") %test:assertEquals("English title")
     function eut:test-getLocalizedName-1-arity-de($node as element()) as xs:string? {
         eutil:getLocalizedName($node, "de")
 };
@@ -253,7 +276,13 @@ declare
     %test:arg("lang", "de") %test:assertEquals("string")
     (: Test output with random element w/ children and non-existing language :)
     %test:arg("node", "<div xmlns='http://www.w3.org/1999/xhtml'><p><span>string</span></p></div>")
-    %test:arg("lang", "foo1g4#lang") %test:assertEquals("string")    
+    %test:arg("lang", "foo1g4#lang") %test:assertEquals("string")
+    (: Test output for mei:annot with head elements and language de :)
+    %test:arg("node", "<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><head xml:lang='en'>English title</head></annot>")
+    %test:arg("lang", "de") %test:assertEquals("Deutscher Titel")
+    (: Test output for mei:annot with head elements and language en :)
+    %test:arg("node", "<annot xmlns='http://www.music-encoding.org/ns/mei'><head xml:lang='de'>Deutscher Titel</head><head xml:lang='en'>English title</head></annot>")
+    %test:arg("lang", "en") %test:assertEquals("English title")
     function eut:test-getLocalizedName-2-arity($node as element(), $lang as xs:string) as xs:string? {
         eutil:getLocalizedName($node, $lang)
 };
