@@ -90,6 +90,14 @@ declare
 };
 
 declare
+    (: without edirom:names the label is empty and does not contain the names of the groups :)
+    %test:args("de") %test:assertEquals("")
+    %test:args("en") %test:assertEquals("")
+    function cct:test-getGroups-label-without-names($lang as xs:string) as xs:string? {
+        concordance:getGroups(cct:element("conc-without-labels"), $lang)?label
+};
+
+declare
     (: there is no result for a concordance without edirom:groups :)
     %test:assertEmpty
     function cct:test-getGroups-without-groups() as map(*)? {
@@ -122,6 +130,14 @@ declare
     %test:args("en") %test:assertEquals("Bar")
     function cct:test-getConnections-label($lang as xs:string) as xs:string? {
         concordance:getConnections(cct:element("grp-all"), $lang)?label
+};
+
+declare
+    (: without edirom:names the label is empty :)
+    %test:args("de") %test:assertEquals("")
+    %test:args("en") %test:assertEquals("")
+    function cct:test-getConnections-label-without-names($lang as xs:string) as xs:string? {
+        concordance:getConnections(cct:element("grp-without-label"), $lang)?label
 };
 
 declare

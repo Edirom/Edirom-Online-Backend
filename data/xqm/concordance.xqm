@@ -65,6 +65,23 @@ declare function concordance:getConnectionId($connection as element(edirom:conne
 };
 
 (:~
+ : Returns the localized label of an edirom:groups or edirom:connections element, taken from
+ : its edirom:names. Without edirom:names the label is empty, so that the names of descendant
+ : groups or connections do not end up in the label.
+ :
+ : @param $element The edirom:groups or edirom:connections element
+ : @param $lang The requested language
+ : @return The label, or the empty string if there is no edirom:names element
+ :)
+declare function concordance:getLabel($element as element(), $lang as xs:string) as xs:string {
+
+    if ($element/edirom:names) then
+        eutil:getLocalizedName($element, $lang)
+    else
+        ''
+};
+
+(:~
  : Returns the groups of a concordance
  :
  : @param $parent The element containing the edirom:groups element
@@ -76,7 +93,7 @@ declare function concordance:getGroups($parent as element(), $lang as xs:string)
 
     if ($parent/edirom:groups) then (
         map {
-            'label': eutil:getLocalizedName($parent/edirom:groups, $lang),
+            'label': concordance:getLabel($parent/edirom:groups, $lang),
             'groups': concordance:getSingleGroups($parent/edirom:groups, $lang)
         }
     ) else
@@ -115,7 +132,7 @@ declare function concordance:getConnections($parent as element(), $lang as xs:st
 
     if ($parent/edirom:connections) then (
         map {
-            'label': eutil:getLocalizedName($parent/edirom:connections, $lang),
+            'label': concordance:getLabel($parent/edirom:connections, $lang),
             'connections': concordance:getSingleConnections($parent/edirom:connections, $lang)
         }
     ) else
