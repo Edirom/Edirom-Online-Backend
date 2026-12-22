@@ -17,6 +17,8 @@
         * Some sameAs values are invalid: unknown ID, missing "#", or not pointing to a
           connection.
         * Connection names are unique, because the tests use them to select connections.
+        * In a separate work, edirom:groups and edirom:connections have no edirom:names, so
+          their labels must be empty instead of containing the names of their descendants.
     -->
     <works>
         <work xml:id="test-work">
@@ -109,6 +111,27 @@
                         </names>
                         <connection xml:id="d1" name="direct" plist="ijkl"/>
                     </connections>
+                </concordance>
+            </concordances>
+        </work>
+        <work xml:id="test-work-without-labels">
+            <concordances>
+                <concordance xml:id="conc-without-labels">
+                    <names>
+                        <name xml:lang="de">Ohne Beschriftung</name>
+                        <name xml:lang="en">Without labels</name>
+                    </names>
+                    <groups>
+                        <group xml:id="grp-without-label">
+                            <names>
+                                <name xml:lang="de">Gruppe</name>
+                                <name xml:lang="en">Group</name>
+                            </names>
+                            <connections>
+                                <connection xml:id="e1" name="no label" plist="qrst"/>
+                            </connections>
+                        </group>
+                    </groups>
                 </concordance>
             </concordances>
         </work>
